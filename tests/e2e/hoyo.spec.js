@@ -1,7 +1,12 @@
 import { test, expect } from '@playwright/test';
 
 // ブラウザ（日本時間）での n 日後の日付
-const dayInBrowser = (page, n) => page.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, n);
+const dayInBrowser = (page, n) =>
+  page.evaluate((n) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, n);
 
 test('法要ごよみ: 登録すると法要が並び、準備を記録できる', async ({ page }) => {
   await page.goto('/products/hoyo/');
@@ -19,7 +24,11 @@ test('法要ごよみ: 登録すると法要が並び、準備を記録できる
   await expect(up).toContainText('一周忌');
   await expect(page.locator('#people')).toContainText('次の法要: 二七日');
   // 四十九日の準備を開いて、直前の土曜日にずらし、準備を1つ済ませる
-  await up.locator('article').filter({ hasText: '四十九日' }).getByRole('button', { name: '準備を開く' }).click();
+  await up
+    .locator('article')
+    .filter({ hasText: '四十九日' })
+    .getByRole('button', { name: '準備を開く' })
+    .click();
   const dlg = page.locator('#event-dlg');
   await expect(dlg.getByRole('checkbox')).toHaveCount(7); // 準備6つ＋「済んだ」
   await dlg.getByRole('button', { name: '直前の土曜日にする' }).click();
@@ -41,14 +50,16 @@ test('法要ごよみ: 登録すると法要が並び、準備を記録できる
 
 test('法要ごよみ: カレンダー用ファイル・バックアップ・復元・削除の取り消し', async ({ page }) => {
   await page.goto('/products/hoyo/');
-  await page.evaluate(() => { Object.defineProperty(navigator, 'canShare', { value: undefined }); });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'canShare', { value: undefined });
+  });
   await page.getByRole('button', { name: 'サンプルを見る' }).click();
   await expect(page.locator('#people article')).toHaveCount(2);
   const ics = page.waitForEvent('download');
   await page.getByRole('button', { name: 'カレンダー用ファイルを保存' }).click();
   const file = await ics;
   expect(file.suggestedFilename()).toMatch(/^hoyo-.*\.ics$/);
-  const body = (await (await import('node:fs/promises')).readFile(await file.path(), 'utf8'));
+  const body = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
   expect(body).toContain('BEGIN:VCALENDAR');
   expect(body).toContain('祖母（サンプル）さん 一周忌');
   expect(body.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
@@ -63,7 +74,13 @@ test('法要ごよみ: カレンダー用ファイル・バックアップ・復
   await page.locator('#people article').first().getByRole('button', { name: '削除' }).click();
   await page.locator('#import').setInputFiles(await backup.path());
   await expect(page.locator('#people article')).toHaveCount(2);
-  await page.locator('#import').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"version":1,"people":[{}],"events":{}}') });
+  await page
+    .locator('#import')
+    .setInputFiles({
+      name: 'bad.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{"version":1,"people":[{}],"events":{}}'),
+    });
   await expect(page.getByRole('status')).toContainText('復元できませんでした');
 });
 
@@ -73,7 +90,9 @@ test('法要ごよみ: 家族に送ったリンクを開くと登録できる', 
   const link = await page.evaluate(async (death) => {
     const { encodeData } = await import('/shared/urldata.js');
     const { sharePayload } = await import('/products/hoyo/logic.js');
-    return encodeData(sharePayload([{ name: '佐藤 花子', kaimyo: '', relation: '母', death, kansai: false }]));
+    return encodeData(
+      sharePayload([{ name: '佐藤 花子', kaimyo: '', relation: '母', death, kansai: false }]),
+    );
   }, death);
   await page.goto(`/products/hoyo/#share=${link}`);
   await expect(page.locator('#incoming')).toContainText('佐藤 花子さん');
@@ -87,9 +106,30 @@ test('法要ごよみ: 家族に送ったリンクを開くと登録できる', 
 
 test('法要ごよみ: 保存済みの記録が読めないときは上書きしない', async ({ page }) => {
   await page.goto('/products/hoyo/');
-  await page.evaluate(() => localStorage.setItem('happy-ideas-hoyo-v1', JSON.stringify({ version: 1, people: [{ id: 'x', name: 'A', death: '2999-01-01', kansai: false, relation: '', kaimyo: '', memo: '' }], events: {} })));
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'happy-ideas-hoyo-v1',
+      JSON.stringify({
+        version: 1,
+        people: [
+          {
+            id: 'x',
+            name: 'A',
+            death: '2999-01-01',
+            kansai: false,
+            relation: '',
+            kaimyo: '',
+            memo: '',
+          },
+        ],
+        events: {},
+      }),
+    ),
+  );
   await page.reload();
   await expect(page.getByRole('alert').filter({ hasText: '保存を止めています' })).toBeVisible();
   await page.getByRole('button', { name: 'サンプルを見る' }).click();
-  expect(await page.evaluate(() => localStorage.getItem('happy-ideas-hoyo-v1'))).toContain('2999-01-01');
+  expect(await page.evaluate(() => localStorage.getItem('happy-ideas-hoyo-v1'))).toContain(
+    '2999-01-01',
+  );
 });

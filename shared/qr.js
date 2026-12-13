@@ -15,10 +15,19 @@ export function qrMatrix(text, ecc = 'M') {
 /** Canvas に描く（周囲に4モジュールの余白） */
 export function drawQr(canvas, text, { size = 512, ecc = 'M', fg = '#000', bg = '#fff' } = {}) {
   const m = qrMatrix(text, ecc);
-  const n = m.length + 8; const cell = Math.floor(size / n); const px = cell * n;
-  canvas.width = px; canvas.height = px;
+  const n = m.length + 8;
+  const cell = Math.floor(size / n);
+  const px = cell * n;
+  canvas.width = px;
+  canvas.height = px;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, px, px); ctx.fillStyle = fg;
-  m.forEach((row, r) => row.forEach((dark, c) => { if (dark) ctx.fillRect((c + 4) * cell, (r + 4) * cell, cell, cell); }));
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, px, px);
+  ctx.fillStyle = fg;
+  m.forEach((row, r) =>
+    row.forEach((dark, c) => {
+      if (dark) ctx.fillRect((c + 4) * cell, (r + 4) * cell, cell, cell);
+    }),
+  );
   return canvas;
 }

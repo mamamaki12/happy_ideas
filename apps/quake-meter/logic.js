@@ -7,5 +7,9 @@ export function roughIntensity(gal) {
 export function intensityLabel(i) {
   if (i < 0.5) return '0';
   if (i < 4.5) return String(Math.round(i));
-  if (i < 5.0) return '5弱'; if (i < 5.5) return '5強'; if (i < 6.0) return '6弱'; if (i < 6.5) return '6強'; return '7';
+  if (i < 5.0) return '5弱';
+  if (i < 5.5) return '5強';
+  if (i < 6.0) return '6弱';
+  if (i < 6.5) return '6強';
+  return '7';
 }

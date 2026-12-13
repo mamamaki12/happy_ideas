@@ -10,10 +10,21 @@ export function fakeD1(schemaPath) {
       let args = [];
       const stmt = db.prepare(sql);
       const api = {
-        bind(...a) { args = a; return api; },
-        async first() { const r = stmt.get(...args); return r ? { ...r } : null; },
-        async run() { stmt.run(...args); return { success: true }; },
-        async all() { return { results: stmt.all(...args).map((r) => ({ ...r })) }; },
+        bind(...a) {
+          args = a;
+          return api;
+        },
+        async first() {
+          const r = stmt.get(...args);
+          return r ? { ...r } : null;
+        },
+        async run() {
+          stmt.run(...args);
+          return { success: true };
+        },
+        async all() {
+          return { results: stmt.all(...args).map((r) => ({ ...r })) };
+        },
       };
       return api;
     },

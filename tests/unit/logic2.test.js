@@ -23,14 +23,26 @@ test('qr-reader: 危険なURLの警告', () => {
   assert.ok(urlWarnings('javascript:alert(1)').some((w) => w.includes('開きません')));
 });
 test('qr-reader: Wi-Fi QR の解析（エスケープ含む）', () => {
-  assert.deepEqual(parseWifi('WIFI:T:WPA;S:my\\;home;P:p\\:ss;H:true;;'), { ssid: 'my;home', password: 'p:ss', security: 'WPA', hidden: true });
+  assert.deepEqual(parseWifi('WIFI:T:WPA;S:my\\;home;P:p\\:ss;H:true;;'), {
+    ssid: 'my;home',
+    password: 'p:ss',
+    security: 'WPA',
+    hidden: true,
+  });
   assert.equal(parseWifi('WIFI:S:open;;').security, 'nopass');
 });
 
 test('pulse-cam: 合成した脈波から心拍数を推定', () => {
   const fps = 30;
   for (const bpm of [55, 72, 110]) {
-    const xs = Array.from({ length: fps * 20 }, (_, i) => 150 + 3 * Math.sin((2 * Math.PI * bpm * i) / (60 * fps)) + i * 0.02 + (Math.random() - 0.5) * 0.8);
+    const xs = Array.from(
+      { length: fps * 20 },
+      (_, i) =>
+        150 +
+        3 * Math.sin((2 * Math.PI * bpm * i) / (60 * fps)) +
+        i * 0.02 +
+        (Math.random() - 0.5) * 0.8,
+    );
     const r = estimateBpm(xs, fps);
     assert.ok(r, `bpm ${bpm} を推定できない`);
     assert.ok(Math.abs(r.bpm - bpm) <= 4, `期待 ${bpm} 実際 ${r.bpm}`);
@@ -39,7 +51,10 @@ test('pulse-cam: 合成した脈波から心拍数を推定', () => {
 test('pulse-cam: ノイズだけ・短すぎるデータは null', () => {
   assert.equal(estimateBpm([1, 2, 3], 30), null);
   assert.equal(estimateBpm(new Array(300).fill(100), 30), null);
-  assert.equal(detrend([1, 1, 1], 1).every((v) => v === 0), true);
+  assert.equal(
+    detrend([1, 1, 1], 1).every((v) => v === 0),
+    true,
+  );
 });
 
 test('doc-scan: 白黒化', () => {

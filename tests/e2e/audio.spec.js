@@ -13,9 +13,12 @@ async function fakeRecognition(page, transcript) {
           this.onend?.();
         }, 100);
       }
-      stop() { this.onend?.(); }
+      stop() {
+        this.onend?.();
+      }
     }
-    window.SpeechRecognition = FakeSR; window.webkitSpeechRecognition = FakeSR;
+    window.SpeechRecognition = FakeSR;
+    window.webkitSpeechRecognition = FakeSR;
   }, transcript);
 }
 
@@ -87,7 +90,10 @@ test('話すスピード計: フィラーを数える', async ({ page }) => {
   await openApp(page, 'speech-pace');
   await page.getByRole('button', { name: '🎤 話しはじめる' }).click();
   await expect(page.getByText('フィラー 2 回')).toBeVisible();
-  await page.getByRole('button', { name: '■ 終了' }).click().catch(() => {});
+  await page
+    .getByRole('button', { name: '■ 終了' })
+    .click()
+    .catch(() => {});
 });
 
 test('指さし会話帳: タップすると大きく表示', async ({ page }) => {

@@ -6,5 +6,13 @@ export function budgetStatus({ total, start, end, spent, today }) {
   const used = spent.reduce((s, x) => s + x, 0);
   const remainDays = Math.max(1, days - elapsed + 1);
   const ideal = (total / days) * elapsed;
-  return { days, elapsed, used, left: total - used, perDay: (total - used) / remainDays, pace: used / Math.max(1, ideal), dailyBudget: total / days };
+  return {
+    days,
+    elapsed,
+    used,
+    left: total - used,
+    perDay: (total - used) / remainDays,
+    pace: used / Math.max(1, ideal),
+    dailyBudget: total / days,
+  };
 }

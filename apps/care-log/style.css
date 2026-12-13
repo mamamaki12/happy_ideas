@@ -1,1 +1,8 @@
-.care-sum { white-space: pre-wrap; background: var(--surface-2); border-radius: 10px; padding: 10px; font-size: .85rem; font-family: inherit; }
+.care-sum {
+  white-space: pre-wrap;
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 0.85rem;
+  font-family: inherit;
+}

@@ -39,9 +39,16 @@ test('ぽんぽん日記: 子どもを登録して、うんち・おくすり・
   await expect(page.locator('#stickers .sticker')).toHaveCount(2);
   await page.reload();
   await expect(page.locator('#today-list li')).toHaveCount(3);
-  await expect(page.locator('#calendar .is-today')).toHaveAttribute('aria-label', /うんち1回 おくすりあり/);
+  await expect(page.locator('#calendar .is-today')).toHaveAttribute(
+    'aria-label',
+    /うんち1回 おくすりあり/,
+  );
   // なおす
-  await page.locator('#today-list li').filter({ hasText: 'ゴツゴツ' }).getByRole('button', { name: 'なおす' }).click();
+  await page
+    .locator('#today-list li')
+    .filter({ hasText: 'ゴツゴツ' })
+    .getByRole('button', { name: 'なおす' })
+    .click();
   await log.getByRole('radio', { name: /バナナ/ }).check();
   await log.getByRole('button', { name: '記録する' }).click();
   await expect(page.locator('#today-list')).toContainText('うんち バナナ');
@@ -65,13 +72,22 @@ test('ぽんぽん日記: 受診用まとめ・消して元に戻す・バック
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await report.getByRole('button', { name: '文章をコピー' }).click();
   await expect(page.locator('#status')).toContainText('コピーしました');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/はるくん（サンプル）のうんちの記録/);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    /はるくん（サンプル）のうんちの記録/,
+  );
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   // 昨日の記録を消して、元に戻す
-  const yesterday = page.locator('#calendar button[aria-pressed]').filter({ has: page.locator('.dot') }).last();
+  const yesterday = page
+    .locator('#calendar button[aria-pressed]')
+    .filter({ has: page.locator('.dot') })
+    .last();
   await yesterday.click();
   await expect(page.locator('#day-list li')).toHaveCount(2);
-  await page.locator('#day-list li').filter({ hasText: 'うんち' }).getByRole('button', { name: 'けす' }).click();
+  await page
+    .locator('#day-list li')
+    .filter({ hasText: 'うんち' })
+    .getByRole('button', { name: 'けす' })
+    .click();
   await expect(page.locator('#day-list li')).toHaveCount(1);
   await page.getByRole('status').getByRole('button', { name: '元に戻す' }).click();
   await expect(page.locator('#day-list li')).toHaveCount(2);
@@ -86,16 +102,33 @@ test('ぽんぽん日記: 受診用まとめ・消して元に戻す・バック
   await expect(page.locator('#app')).toBeHidden();
   await page.locator('#import').setInputFiles(await backup.path());
   await expect(page.locator('#since')).toHaveText('最後のうんちは きのうです。');
-  await page.locator('#import').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"version":1,"kids":[{}],"logs":[]}') });
+  await page
+    .locator('#import')
+    .setInputFiles({
+      name: 'bad.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{"version":1,"kids":[{}],"logs":[]}'),
+    });
   await expect(page.getByRole('status')).toContainText('復元できませんでした');
 });
 
 test('ぽんぽん日記: 保存済みの記録が読めないときは上書きしない', async ({ page }) => {
   await page.goto('/products/ponpon/');
-  await page.evaluate(() => localStorage.setItem('happy-ideas-ponpon-v1', JSON.stringify({ version: 1, kids: [{ id: 'k', name: 'はる', emoji: '🐻' }], logs: [{ id: 'a', kid: 'k', type: 'poo', at: '2999-01-01T08:00', bristol: 4 }] })));
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'happy-ideas-ponpon-v1',
+      JSON.stringify({
+        version: 1,
+        kids: [{ id: 'k', name: 'はる', emoji: '🐻' }],
+        logs: [{ id: 'a', kid: 'k', type: 'poo', at: '2999-01-01T08:00', bristol: 4 }],
+      }),
+    ),
+  );
   await page.reload();
   await expect(page.getByRole('alert').filter({ hasText: '保存を止めています' })).toBeVisible();
   await page.getByRole('button', { name: 'サンプルを見る' }).click();
   await expect(page.getByRole('status')).toContainText('保存を止めています');
-  expect(await page.evaluate(() => localStorage.getItem('happy-ideas-ponpon-v1'))).toContain('2999-01-01');
+  expect(await page.evaluate(() => localStorage.getItem('happy-ideas-ponpon-v1'))).toContain(
+    '2999-01-01',
+  );
 });

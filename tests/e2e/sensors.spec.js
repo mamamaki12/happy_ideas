@@ -2,9 +2,15 @@
 import { test, expect } from '@playwright/test';
 import { openApp, gotoFresh } from './helpers.js';
 
-const orient = (page, beta, gamma = 0, alpha = 0) => page.evaluate(([b, g, a]) => {
-  window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: b, gamma: g, alpha: a }));
-}, [beta, gamma, alpha]);
+const orient = (page, beta, gamma = 0, alpha = 0) =>
+  page.evaluate(
+    ([b, g, a]) => {
+      window.dispatchEvent(
+        new DeviceOrientationEvent('deviceorientation', { beta: b, gamma: g, alpha: a }),
+      );
+    },
+    [beta, gamma, alpha],
+  );
 
 test('水平器: 平らに置くと0°で緑になる', async ({ page }) => {
   await openApp(page, 'level-ruler');
@@ -39,7 +45,14 @@ test('揺れ計: 加速度イベントでgalが表示される', async ({ page }
   await openApp(page, 'quake-meter');
   await page.getByRole('button', { name: '計測をはじめる' }).click();
   await page.evaluate(() => {
-    for (let i = 0; i < 5; i++) window.dispatchEvent(new DeviceMotionEvent('devicemotion', { acceleration: { x: 0.3, y: 0, z: 0 }, accelerationIncludingGravity: { x: 0.3, y: 0, z: 9.8 }, interval: 16 }));
+    for (let i = 0; i < 5; i++)
+      window.dispatchEvent(
+        new DeviceMotionEvent('devicemotion', {
+          acceleration: { x: 0.3, y: 0, z: 0 },
+          accelerationIncludingGravity: { x: 0.3, y: 0, z: 9.8 },
+          interval: 16,
+        }),
+      );
   });
   await expect(page.getByText(/最大 30\.0 gal/)).toBeVisible();
 });
@@ -95,7 +108,10 @@ test('スタンプラリー: 壊れたURLはエラー表示', async ({ page }) =
 
 test('中間地点: 2人入れると中間地点が出る', async ({ page }) => {
   await openApp(page, 'midpoint');
-  for (const [n, c] of [['A', '35.68, 139.70'], ['B', '35.68, 139.80']]) {
+  for (const [n, c] of [
+    ['A', '35.68, 139.70'],
+    ['B', '35.68, 139.80'],
+  ]) {
     await page.getByLabel('名前').fill(n);
     await page.getByLabel('座標または地図URL').fill(c);
     await page.getByRole('button', { name: '座標で追加' }).click();
@@ -128,7 +144,11 @@ test('おさんぽ記録: 移動すると距離が増える', async ({ page, con
   await openApp(page, 'walk-tracker');
   await page.getByRole('button', { name: '▶ スタート' }).click();
   for (let i = 1; i <= 4; i++) {
-    await context.setGeolocation({ latitude: 35.681236 + i * 0.00003, longitude: 139.767125, accuracy: 5 });
+    await context.setGeolocation({
+      latitude: 35.681236 + i * 0.00003,
+      longitude: 139.767125,
+      accuracy: 5,
+    });
     await page.waitForTimeout(400);
   }
   await expect(page.locator('.big-number')).not.toHaveText('0 m');
@@ -138,12 +158,28 @@ test('おさんぽ記録: 移動すると距離が増える', async ({ page, con
 
 test('熱中症ガード: 予報APIの結果から暑さ指数と安全な時間帯を出す', async ({ page }) => {
   await page.route('https://api.open-meteo.com/**', (route) => {
-    const hours = Array.from({ length: 24 }, (_, i) => `2026-08-01T${String(i).padStart(2, '0')}:00`);
+    const hours = Array.from(
+      { length: 24 },
+      (_, i) => `2026-08-01T${String(i).padStart(2, '0')}:00`,
+    );
     const temp = hours.map((_, i) => (i >= 10 && i <= 16 ? 36 : 26));
-    route.fulfill({ json: {
-      current: { temperature_2m: 35, relative_humidity_2m: 60, shortwave_radiation: 800, wind_speed_10m: 1 },
-      hourly: { time: hours, temperature_2m: temp, relative_humidity_2m: hours.map(() => 60), shortwave_radiation: hours.map((_, i) => (i > 6 && i < 18 ? 700 : 0)), wind_speed_10m: hours.map(() => 1) },
-    } });
+    route.fulfill({
+      json: {
+        current: {
+          temperature_2m: 35,
+          relative_humidity_2m: 60,
+          shortwave_radiation: 800,
+          wind_speed_10m: 1,
+        },
+        hourly: {
+          time: hours,
+          temperature_2m: temp,
+          relative_humidity_2m: hours.map(() => 60),
+          shortwave_radiation: hours.map((_, i) => (i > 6 && i < 18 ? 700 : 0)),
+          wind_speed_10m: hours.map(() => 1),
+        },
+      },
+    });
   });
   await openApp(page, 'heat-guard');
   await expect(page.locator('.pill.danger').first()).toHaveText('危険');
@@ -163,7 +199,9 @@ test('熱中症ガード: オフラインでも手入力で計算できる', asy
 });
 
 test('洗濯タイマー: 開始すると一覧に出る', async ({ page }) => {
-  await page.route('https://api.open-meteo.com/**', (route) => route.fulfill({ json: { current: { temperature_2m: 28, relative_humidity_2m: 40 } } }));
+  await page.route('https://api.open-meteo.com/**', (route) =>
+    route.fulfill({ json: { current: { temperature_2m: 28, relative_humidity_2m: 40 } } }),
+  );
   await openApp(page, 'laundry-timer');
   await page.getByRole('button', { name: /洗濯 45分/ }).click();
   await expect(page.locator('#app li', { hasText: '🌀 洗濯' })).toBeVisible();

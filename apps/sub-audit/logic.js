@@ -10,8 +10,12 @@ export function nextRenewal(start, cycle, today = new Date()) {
   for (let n = 0; n < 5000; n++) {
     let dt;
     if (cycle === 'year') dt = new Date(y + n, m - 1, Math.min(d, daysInMonth(y + n, m - 1)));
-    else if (cycle === 'month') { const mm = m - 1 + n; const yy = y + Math.floor(mm / 12); const m0 = ((mm % 12) + 12) % 12; dt = new Date(yy, m0, Math.min(d, daysInMonth(yy, m0))); }
-    else dt = new Date(y, m - 1, d + 7 * n);
+    else if (cycle === 'month') {
+      const mm = m - 1 + n;
+      const yy = y + Math.floor(mm / 12);
+      const m0 = ((mm % 12) + 12) % 12;
+      dt = new Date(yy, m0, Math.min(d, daysInMonth(yy, m0)));
+    } else dt = new Date(y, m - 1, d + 7 * n);
     if (dt >= base) return ymd(dt);
   }
   return ymd(base);

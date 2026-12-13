@@ -14,12 +14,18 @@ test('スタンプラリー: QR → 読み取ると同じラリーが開く・�
   const url = await readQr(page);
   expect(url).toMatch(/\/apps\/stamp-rally\/#r=/);
   await page.getByRole('button', { name: '閉じる' }).click();
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '🖨 ポスターを作る' }).click()]);
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '🖨 ポスターを作る' }).click(),
+  ]);
   expect(dl.suggestedFilename()).toBe('stamp-rally-poster.png');
   await gotoFresh(page, url);
   await expect(page.getByRole('heading', { name: '駅前ラリー' })).toBeVisible();
   await page.getByRole('button', { name: '㊞ スタンプを押す' }).click();
-  const [cert] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '🏅 修了証を作る' }).click()]);
+  const [cert] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '🏅 修了証を作る' }).click(),
+  ]);
   expect(cert.suggestedFilename()).toBe('stamp-rally-complete.png');
 });
 

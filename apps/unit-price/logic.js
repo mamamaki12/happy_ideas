@@ -9,5 +9,9 @@ export function compare(options) {
   const valid = units.filter((u) => u != null);
   if (!valid.length) return { best: -1, units, diffs: units.map(() => null) };
   const min = Math.min(...valid);
-  return { best: units.indexOf(min), units, diffs: units.map((u) => (u == null ? null : ((u - min) / min) * 100)) };
+  return {
+    best: units.indexOf(min),
+    units,
+    diffs: units.map((u) => (u == null ? null : ((u - min) / min) * 100)),
+  };
 }

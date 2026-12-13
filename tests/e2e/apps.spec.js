@@ -33,13 +33,17 @@ test.describe('生活・お金', () => {
   test('割り勘: 合計を入れると1人あたりが出る', async ({ page }) => {
     await openApp(page, 'split-bill');
     await page.getByLabel('合計金額（円）').fill('9000');
-    await expect(page.locator('.list li').filter({ hasText: '幹事' }).last()).toContainText('3,000円');
+    await expect(page.locator('.list li').filter({ hasText: '幹事' }).last()).toContainText(
+      '3,000円',
+    );
   });
 
   test('単価くらべ: 安い方に王冠', async ({ page }) => {
     await openApp(page, 'unit-price');
-    await page.locator('#price0').fill('398'); await page.locator('#count0').fill('3');
-    await page.locator('#price1').fill('598'); await page.locator('#count1').fill('5');
+    await page.locator('#price0').fill('398');
+    await page.locator('#count0').fill('3');
+    await page.locator('#price1').fill('598');
+    await page.locator('#count1').fill('5');
     await expect(page.locator('.card.best')).toContainText('候補 B');
   });
 
@@ -113,7 +117,10 @@ test.describe('カメラ系（偽カメラ）', () => {
     await page.getByLabel('名前').fill('=冷蔵庫'); // CSVインジェクション対策の確認
     await page.getByLabel('購入価格').fill('80000');
     await page.getByRole('button', { name: '登録' }).click();
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSVで書き出す' }).click()]);
+    const [dl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'CSVで書き出す' }).click(),
+    ]);
     const csv = await (await dl.createReadStream()).toArray();
     const text = Buffer.concat(csv).toString('utf8');
     expect(text).toContain("'=冷蔵庫");

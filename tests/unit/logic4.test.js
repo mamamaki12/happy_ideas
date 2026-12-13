@@ -15,12 +15,15 @@ test('text: 発音の一致率', () => {
   assert.equal(similarity('The weather is nice.', 'the weather is nice').score, 1);
   const r = similarity('Rice and lice', 'rice and rice');
   assert.ok(r.score > 0.6 && r.score < 0.7);
-  assert.deepEqual(r.words.map((w) => w.ok), [true, true, false]);
+  assert.deepEqual(
+    r.words.map((w) => w.ok),
+    [true, true, false],
+  );
   assert.equal(similarity('こんにちは', 'こんにちわ').score, 0.8); // 日本語は文字単位
   assert.equal(similarity('', '').score, 1);
 });
 test('text: フィラーと話速', () => {
-  assert.deepEqual(countFillers('えーと、あのー、今日はですね、えーと'), { 'えーと': 2, 'あのー': 1 });
+  assert.deepEqual(countFillers('えーと、あのー、今日はですね、えーと'), { えーと: 2, あのー: 1 });
   assert.deepEqual(countFillers('um I think uh yes'), { um: 1, uh: 1 });
   assert.equal(speechRate('あいうえお', 60000).perMin, 5);
   assert.equal(speechRate('one two three', 30000).perMin, 6);
@@ -30,7 +33,10 @@ test('text: フィラーと話速', () => {
 test('pitch: サイン波の音程を当てる', () => {
   const sr = 48000;
   for (const f of [110, 220, 440, 659.25]) {
-    const buf = new Float32Array(4096).map((_, i) => 0.5 * Math.sin((2 * Math.PI * f * i) / sr) + 0.15 * Math.sin((4 * Math.PI * f * i) / sr));
+    const buf = new Float32Array(4096).map(
+      (_, i) =>
+        0.5 * Math.sin((2 * Math.PI * f * i) / sr) + 0.15 * Math.sin((4 * Math.PI * f * i) / sr),
+    );
     const got = detectPitch(buf, sr);
     assert.ok(Math.abs(got - f) / f < 0.01, `${f} → ${got}`);
   }

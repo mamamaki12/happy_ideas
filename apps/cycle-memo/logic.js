@@ -2,7 +2,11 @@
 export function predict(starts) {
   const s = [...starts].sort();
   const day = (x) => new Date(`${x}T00:00:00`).getTime() / 86400000;
-  const gaps = s.slice(1).map((x, i) => day(x) - day(s[i])).filter((g) => g >= 15 && g <= 60).slice(-6);
+  const gaps = s
+    .slice(1)
+    .map((x, i) => day(x) - day(s[i]))
+    .filter((g) => g >= 15 && g <= 60)
+    .slice(-6);
   if (!s.length) return null;
   const avg = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : 28;
   const next = new Date((day(s.at(-1)) + avg) * 86400000);

@@ -1,1 +1,5 @@
-button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+button[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}

@@ -24,9 +24,15 @@ test('geo: 東京駅→大阪駅 は約400km・西南西', () => {
 test('places: 座標とURLの解析', () => {
   assert.deepEqual(parseCoords('35.6812, 139.7671'), { lat: 35.6812, lon: 139.7671 });
   assert.deepEqual(parseCoords('35.6812 139.7671'), { lat: 35.6812, lon: 139.7671 });
-  assert.deepEqual(parseCoords('https://www.google.com/maps/@35.6812,139.7671,15z'), { lat: 35.6812, lon: 139.7671 });
+  assert.deepEqual(parseCoords('https://www.google.com/maps/@35.6812,139.7671,15z'), {
+    lat: 35.6812,
+    lon: 139.7671,
+  });
   assert.deepEqual(parseCoords('https://maps.google.com/?q=35.1,139.2'), { lat: 35.1, lon: 139.2 });
-  assert.deepEqual(parseCoords('https://www.openstreetmap.org/?mlat=35.5&mlon=139.5#map=17/35.5/139.5'), { lat: 35.5, lon: 139.5 });
+  assert.deepEqual(
+    parseCoords('https://www.openstreetmap.org/?mlat=35.5&mlon=139.5#map=17/35.5/139.5'),
+    { lat: 35.5, lon: 139.5 },
+  );
   assert.deepEqual(parseCoords('geo:35.1,139.2'), { lat: 35.1, lon: 139.2 });
   assert.equal(parseCoords('100, 200'), null); // 範囲外
   assert.equal(parseCoords('東京駅'), null);
@@ -40,9 +46,21 @@ test('stamp-rally: URL埋め込みの往復と不正値の拒否', () => {
   assert.deepEqual(decodeRally(s), r);
   assert.equal(decodeRally('!!!'), null);
   assert.equal(decodeRally(encodeRally({ title: 1, points: [] })), null);
-  const tooMany = { title: 'x', points: Array.from({ length: 51 }, () => ({ name: 'a', lat: 0, lon: 0 })) };
+  const tooMany = {
+    title: 'x',
+    points: Array.from({ length: 51 }, () => ({ name: 'a', lat: 0, lon: 0 })),
+  };
   assert.equal(decodeRally(encodeRally(tooMany)), null);
-  const dirty = decodeRally(encodeRally({ title: 'x'.repeat(100), points: [{ name: 'ok', lat: 1, lon: 2 }, { name: 'bad', lat: 'x', lon: 2 }, { name: { evil: 1 }, lat: 1, lon: 1 }] }));
+  const dirty = decodeRally(
+    encodeRally({
+      title: 'x'.repeat(100),
+      points: [
+        { name: 'ok', lat: 1, lon: 2 },
+        { name: 'bad', lat: 'x', lon: 2 },
+        { name: { evil: 1 }, lat: 1, lon: 1 },
+      ],
+    }),
+  );
   assert.equal(dirty.title.length, 40);
   assert.equal(dirty.points.length, 1);
 });
@@ -50,29 +68,51 @@ test('stamp-rally: URL埋め込みの往復と不正値の拒否', () => {
 test('midpoint: 重心', () => {
   const c = centroid([TOKYO, OSAKA]);
   assert.ok(Math.abs(distance(c, TOKYO) - distance(c, OSAKA)) < 1000);
-  const dl = centroid([{ lat: 0, lon: 179 }, { lat: 0, lon: -179 }]); // 日付変更線
+  const dl = centroid([
+    { lat: 0, lon: 179 },
+    { lat: 0, lon: -179 },
+  ]); // 日付変更線
   assert.ok(Math.abs(Math.abs(dl.lon) - 180) < 1e-6);
   assert.equal(centroid([]), null);
 });
 
 test('walk-tracker: GPSの飛びと低精度点を除外', () => {
   const base = { lat: 35.68, lon: 139.76 };
-  const step = (i, extra = {}) => ({ lat: base.lat + i * 0.0001, lon: base.lon, acc: 5, t: i * 10000, ...extra });
-  const pts = [step(0), step(1), step(2), { lat: 36.5, lon: 139.76, acc: 5, t: 25000 }, step(3), step(4, { acc: 200 }), step(5)];
+  const step = (i, extra = {}) => ({
+    lat: base.lat + i * 0.0001,
+    lon: base.lon,
+    acc: 5,
+    t: i * 10000,
+    ...extra,
+  });
+  const pts = [
+    step(0),
+    step(1),
+    step(2),
+    { lat: 36.5, lon: 139.76, acc: 5, t: 25000 },
+    step(3),
+    step(4, { acc: 200 }),
+    step(5),
+  ];
   const d = trackDistance(pts);
   assert.ok(d > 50 && d < 60, `${d}`); // 0.0001度 ≈ 11.1m × 5区間
 });
 
 test('sun-times: 東京の夏至・冬至の日の出入り（±5分）', () => {
   const [rise, set] = sunTimes(new Date(2026, 5, 21, 12), TOKYO.lat, TOKYO.lon);
-  const jst = (d) => (d.getUTCHours() + 9) % 24 * 60 + d.getUTCMinutes();
+  const jst = (d) => ((d.getUTCHours() + 9) % 24) * 60 + d.getUTCMinutes();
   assert.ok(Math.abs(jst(rise) - (4 * 60 + 25)) <= 5, `rise ${jst(rise)}`);
   assert.ok(Math.abs(jst(set) - (19 * 60 + 0)) <= 5, `set ${jst(set)}`);
   const [r2] = sunTimes(new Date(2026, 11, 22, 12), TOKYO.lat, TOKYO.lon);
   assert.ok(Math.abs(jst(r2) - (6 * 60 + 47)) <= 5, `winter rise ${jst(r2)}`);
   assert.equal(sunTimes(new Date(2026, 5, 21, 12), 78.2, 15.6), null); // 白夜（スバールバル）
   const i = dayInfo(new Date(2026, 9, 5, 12), TOKYO.lat, TOKYO.lon);
-  assert.ok(i.blueMorningStart < i.sunrise && i.sunrise < i.goldenMorningEnd && i.goldenEveningStart < i.sunset && i.sunset < i.blueEveningEnd);
+  assert.ok(
+    i.blueMorningStart < i.sunrise &&
+      i.sunrise < i.goldenMorningEnd &&
+      i.goldenEveningStart < i.sunset &&
+      i.sunset < i.blueEveningEnd,
+  );
 });
 
 test('heat-guard: WBGT推定と区分', () => {
@@ -81,7 +121,18 @@ test('heat-guard: WBGT推定と区分', () => {
   assert.equal(wbgtLevel(31).label, '危険');
   assert.equal(wbgtLevel(28.5).label, '厳重警戒');
   assert.equal(wbgtLevel(20).label, 'ほぼ安全');
-  assert.deepEqual(safeWindows([{ time: '06:00', wbgt: 24 }, { time: '07:00', wbgt: 26 }, { time: '12:00', wbgt: 31 }, { time: '18:00', wbgt: 27 }]), [{ start: '06:00', end: '07:00' }, { start: '18:00', end: '18:00' }]);
+  assert.deepEqual(
+    safeWindows([
+      { time: '06:00', wbgt: 24 },
+      { time: '07:00', wbgt: 26 },
+      { time: '12:00', wbgt: 31 },
+      { time: '18:00', wbgt: 27 },
+    ]),
+    [
+      { start: '06:00', end: '07:00' },
+      { start: '18:00', end: '18:00' },
+    ],
+  );
 });
 
 test('laundry-timer: 乾きやすさ', () => {

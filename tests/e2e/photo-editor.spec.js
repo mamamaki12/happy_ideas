@@ -9,7 +9,7 @@ const SKY = [0.05, 0.05, 0.5, 0.3]; // 表示中の写真の、空の部分（�
 
 async function openWith(page, file) {
   await page.goto(URL0);
-  await page.locator('#open-file').setInputFiles(file || await makePhoto(page));
+  await page.locator('#open-file').setInputFiles(file || (await makePhoto(page)));
   // CI（ソフトウェアのGPU）ではシェーダーの準備に時間がかかる
   await expect(page.locator('canvas.view')).toBeVisible({ timeout: 20000 });
   await page.waitForFunction(() => window.__temoto.editor?.L);
@@ -18,18 +18,29 @@ async function openWith(page, file) {
 /** スライダーを動かす（離したときの change まで送る） */
 async function setSlider(page, label, value) {
   const s = page.getByLabel(label, { exact: true });
-  await s.evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, value);
+  await s.evaluate((el, v) => {
+    el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
   await page.waitForTimeout(120);
 }
 const tab = (page, name) => page.getByRole('tab', { name }).click();
 const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 /** 表示中の写真の上の点（0〜1）を押す・なぞる */
-async function viewBox(page) { return page.locator('canvas.view').boundingBox(); }
-async function tapAt(page, x, y) { const b = await viewBox(page); await page.mouse.click(b.x + b.width * x, b.y + b.height * y); }
+async function viewBox(page) {
+  return page.locator('canvas.view').boundingBox();
+}
+async function tapAt(page, x, y) {
+  const b = await viewBox(page);
+  await page.mouse.click(b.x + b.width * x, b.y + b.height * y);
+}
 async function dragOn(page, from, to, steps = 8) {
   const b = await viewBox(page);
-  await page.mouse.move(b.x + b.width * from[0], b.y + b.height * from[1]); await page.mouse.down();
-  await page.mouse.move(b.x + b.width * to[0], b.y + b.height * to[1], { steps }); await page.mouse.up();
+  await page.mouse.move(b.x + b.width * from[0], b.y + b.height * from[1]);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * to[0], b.y + b.height * to[1], { steps });
+  await page.mouse.up();
 }
 async function exportFile(page, opts = {}) {
   await page.getByRole('button', { name: '書き出し', exact: true }).click();
@@ -45,35 +56,54 @@ async function exportFile(page, opts = {}) {
 }
 /** 画像ファイルの大きさを読む（ブラウザでデコード） */
 async function imageSize(page, buf, mime) {
-  return page.evaluate(async ({ b64, mime }) => {
-    const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-    const bmp = await createImageBitmap(new Blob([bin], { type: mime }));
-    return [bmp.width, bmp.height];
-  }, { b64: buf.toString('base64'), mime });
+  return page.evaluate(
+    async ({ b64, mime }) => {
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const bmp = await createImageBitmap(new Blob([bin], { type: mime }));
+      return [bmp.width, bmp.height];
+    },
+    { b64: buf.toString('base64'), mime },
+  );
 }
 
 test.describe.configure({ timeout: 60000 });
 
 test.beforeEach(async ({ page }) => {
   // 外部への通信が一切ないこと（同じサイトの静的ファイルだけ）
-  page.on('request', (r) => { const u = new URL(r.url()); if (!['127.0.0.1', 'localhost'].includes(u.hostname) && !u.protocol.startsWith('blob') && !u.protocol.startsWith('data')) throw new Error(`外部通信: ${r.url()}`); });
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (
+      !['127.0.0.1', 'localhost'].includes(u.hostname) &&
+      !u.protocol.startsWith('blob') &&
+      !u.protocol.startsWith('data')
+    )
+      throw new Error(`外部通信: ${r.url()}`);
+  });
 });
 
 test('写真一覧: 通信を禁止する CSP・プライバシーの説明・横スクロールなし', async ({ page }) => {
-  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(URL0);
   await expect(page.getByRole('heading', { name: 'てもとフォト' })).toBeVisible();
-  expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain("connect-src 'none'");
+  expect(
+    await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),
+  ).toContain("connect-src 'none'");
   await expect(page.locator('.privacy')).toContainText('この端末から出ません');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(0);
   // 画像以外は読み込まない
-  await page.locator('#open-file').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+  await page
+    .locator('#open-file')
+    .setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await expect(page.locator('.toast')).toContainText('画像ファイルを選んでください');
   expect(errors).toEqual([]);
 });
 
 test('露光・彩度で画素が変わり、元に戻す／やり直す／編集前の表示ができる', async ({ page }) => {
-  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await openWith(page);
   const before = await viewMean(page);
   await tab(page, 'ライト');
@@ -115,7 +145,13 @@ test('フィルター（モノクロ）と強さ、自動補正', async ({ page 
   [r, g, b] = await viewMean(page, SKY);
   expect(b - r).toBeGreaterThan(40);
   // 見本の画像が描かれている
-  const thumbFilled = await page.locator('.look canvas').nth(3).evaluate((c) => { const d = c.getContext('2d').getImageData(40, 40, 1, 1).data; return d[3] > 0; });
+  const thumbFilled = await page
+    .locator('.look canvas')
+    .nth(3)
+    .evaluate((c) => {
+      const d = c.getContext('2d').getImageData(40, 40, 1, 1).data;
+      return d[3] > 0;
+    });
   expect(thumbFilled).toBe(true);
   await tab(page, '自動');
   await page.getByRole('button', { name: '✦ 自動補正' }).click();
@@ -138,8 +174,12 @@ test('HSL・カーブ・カラーグレーディング・効果', async ({ page 
   await page.waitForTimeout(150);
   expect(lum(await viewMean(page))).toBeGreaterThan(l0 + 8);
   // カーブを直接ドラッグして点を追加
-  const svg = page.locator('svg.curve'); const bb = await svg.boundingBox();
-  await page.mouse.move(bb.x + bb.width * 0.3, bb.y + bb.height * 0.5); await page.mouse.down(); await page.mouse.move(bb.x + bb.width * 0.3, bb.y + bb.height * 0.2, { steps: 4 }); await page.mouse.up();
+  const svg = page.locator('svg.curve');
+  const bb = await svg.boundingBox();
+  await page.mouse.move(bb.x + bb.width * 0.3, bb.y + bb.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(bb.x + bb.width * 0.3, bb.y + bb.height * 0.2, { steps: 4 });
+  await page.mouse.up();
   expect((await page.evaluate(() => window.__temoto.state.curves.rgb)).length).toBe(4);
   await tab(page, '効果');
   const corner0 = lum(await viewMean(page, [0, 0, 0.08, 0.08]));
@@ -160,7 +200,8 @@ test('切り抜き（比率・回転）と書き出しの大きさ', async ({ pa
   expect(f.name).toMatch(/\.png$/);
   expect([...f.buf.subarray(1, 4)].map((c) => String.fromCharCode(c)).join('')).toBe('PNG');
   const [w, hh] = await imageSize(page, f.buf, 'image/png');
-  expect(w).toBe(hh); expect(w).toBe(800);
+  expect(w).toBe(hh);
+  expect(w).toBe(800);
 });
 
 test('位置情報入りの写真: 警告を出し、書き出した JPEG には Exif が残らない', async ({ page }) => {
@@ -172,7 +213,8 @@ test('位置情報入りの写真: 警告を出し、書き出した JPEG には
   await expect(page.locator('.gps-warn')).toContainText('位置情報');
   await expect(page.locator('.info')).toContainText('SecretCam');
   const out = await exportFile(page, { format: 'JPEG', size: '1080px（SNS）' });
-  expect(out.buf[0]).toBe(0xff); expect(out.buf[1]).toBe(0xd8);
+  expect(out.buf[0]).toBe(0xff);
+  expect(out.buf[1]).toBe(0xd8);
   expect(out.buf.includes(Buffer.from('Exif'))).toBe(false);
   expect(out.buf.includes(Buffer.from('SecretCam'))).toBe(false);
   const [w, hh] = await imageSize(page, out.buf, 'image/jpeg');
@@ -224,7 +266,26 @@ test('スポット修復で黒い点が消え、モザイクで細部が消え�
   await page.waitForTimeout(200);
   expect(lum(await viewMean(page, dust))).toBeGreaterThan(d0 + 25);
   await tab(page, 'モザイク');
-  const sd = () => page.evaluate(() => { const c = document.querySelector('canvas.view'); const d = c.getContext('2d').getImageData(Math.round(c.width * 0.22), Math.round(c.height * 0.5), Math.round(c.width * 0.16), Math.round(c.height * 0.3)).data; let s = 0; let s2 = 0; const n = d.length / 4; for (let i = 0; i < d.length; i += 4) { s += d[i]; s2 += d[i] * d[i]; } return Math.sqrt(s2 / n - (s / n) ** 2); });
+  const sd = () =>
+    page.evaluate(() => {
+      const c = document.querySelector('canvas.view');
+      const d = c
+        .getContext('2d')
+        .getImageData(
+          Math.round(c.width * 0.22),
+          Math.round(c.height * 0.5),
+          Math.round(c.width * 0.16),
+          Math.round(c.height * 0.3),
+        ).data;
+      let s = 0;
+      let s2 = 0;
+      const n = d.length / 4;
+      for (let i = 0; i < d.length; i += 4) {
+        s += d[i];
+        s2 += d[i] * d[i];
+      }
+      return Math.sqrt(s2 / n - (s / n) ** 2);
+    });
   const before = await sd();
   await dragOn(page, [0.2, 0.48], [0.4, 0.82]);
   await page.waitForTimeout(200);
@@ -234,12 +295,16 @@ test('スポット修復で黒い点が消え、モザイクで細部が消え�
   expect(await sd()).not.toBe(before);
 });
 
-test('文字（XSSの文字列も文字として描くだけ）・ドラッグで移動・スタンプ・描画', async ({ page }) => {
+test('文字（XSSの文字列も文字として描くだけ）・ドラッグで移動・スタンプ・描画', async ({
+  page,
+}) => {
   await openWith(page);
   const m0 = await viewMean(page);
   await tab(page, '文字');
   await page.getByRole('button', { name: '＋ 文字を追加' }).click();
-  await page.getByLabel('文字（改行できます）').fill('<img src=x onerror="window.__xss=1">こんにちは');
+  await page
+    .getByLabel('文字（改行できます）')
+    .fill('<img src=x onerror="window.__xss=1">こんにちは');
   await page.getByLabel('文字（改行できます）').blur();
   await page.waitForTimeout(150);
   expect(await page.evaluate(() => window.__xss)).toBeUndefined();
@@ -254,7 +319,9 @@ test('文字（XSSの文字列も文字として描くだけ）・ドラッグ�
   await page.getByRole('button', { name: '🎉 を追加' }).click();
   await tab(page, '描画');
   await dragOn(page, [0.1, 0.9], [0.9, 0.9]);
-  const ov = await page.evaluate(() => window.__temoto.state.overlays.map((o) => [o.type, o.vertical ?? null]));
+  const ov = await page.evaluate(() =>
+    window.__temoto.state.overlays.map((o) => [o.type, o.vertical ?? null]),
+  );
   expect(ov.map((o) => o[0])).toEqual(['text', 'sticker', 'draw']);
   expect(ov[0][1]).toBe(true);
 });
@@ -266,14 +333,17 @@ test('フレーム: 枠と、余白で正方形にする', async ({ page }) => {
   await page.getByRole('button', { name: '正方形 1:1' }).click();
   await page.waitForTimeout(150);
   const w1 = await page.locator('canvas.view').evaluate((c) => c.width / c.height);
-  expect(w0).toBeGreaterThan(1.3); expect(Math.abs(w1 - 1)).toBeLessThan(0.01);
+  expect(w0).toBeGreaterThan(1.3);
+  expect(Math.abs(w1 - 1)).toBeLessThan(0.01);
   await setSlider(page, '枠の太さ', 10);
   const f = await exportFile(page, { format: 'JPEG' });
   const [w, hh] = await imageSize(page, f.buf, 'image/jpeg');
   expect(w).toBe(hh);
 });
 
-test('保存して再読み込みしても編集が残る・プリセット・編集の貼り付け・まとめて書き出し・削除', async ({ page }) => {
+test('保存して再読み込みしても編集が残る・プリセット・編集の貼り付け・まとめて書き出し・削除', async ({
+  page,
+}) => {
   await openWith(page);
   await tab(page, 'ライト');
   await setSlider(page, '露光量', 40);
@@ -326,22 +396,50 @@ test('a11y: 編集画面（重大な違反なし）', async ({ page }) => {
     await tab(page, t);
     if (t === '文字') await page.getByRole('button', { name: '＋ 文字を追加' }).click();
     await page.evaluate(axe); // CSP は script-src 'self' だが evaluate は CDP 経由なので注入できる
-    const res = await page.evaluate(async () => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
-    const serious = res.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+    const res = await page.evaluate(async () =>
+      window.axe.run(document, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      }),
+    );
+    const serious = res.violations
+      .filter((v) => ['serious', 'critical'].includes(v.impact))
+      .map(
+        (v) =>
+          `${v.id}: ${v.nodes
+            .slice(0, 3)
+            .map((n) => n.target.join(' '))
+            .join(' | ')}`,
+      );
     expect(serious, `${t}: ${serious.join('\n')}`).toEqual([]);
   }
 });
 
 /** 表示中の写真の一部の「細かさ」（隣の画素との差の平均）。ぼけると小さくなる */
-const detail = (page, [x0, y0, x1, y1]) => page.evaluate(([x0, y0, x1, y1]) => {
-  const c = document.querySelector('canvas.view'); const w = Math.floor(c.width * (x1 - x0)); const hh = Math.floor(c.height * (y1 - y0));
-  const d = c.getContext('2d').getImageData(Math.floor(c.width * x0), Math.floor(c.height * y0), w, hh).data;
-  let s = 0; let n = 0;
-  for (let y = 0; y < hh; y++) for (let x = 1; x < w; x++) { const i = (y * w + x) * 4; s += Math.abs(d[i] - d[i - 4]) + Math.abs(d[i + 1] - d[i - 3]); n++; }
-  return s / n;
-}, [x0, y0, x1, y1]);
+const detail = (page, [x0, y0, x1, y1]) =>
+  page.evaluate(
+    ([x0, y0, x1, y1]) => {
+      const c = document.querySelector('canvas.view');
+      const w = Math.floor(c.width * (x1 - x0));
+      const hh = Math.floor(c.height * (y1 - y0));
+      const d = c
+        .getContext('2d')
+        .getImageData(Math.floor(c.width * x0), Math.floor(c.height * y0), w, hh).data;
+      let s = 0;
+      let n = 0;
+      for (let y = 0; y < hh; y++)
+        for (let x = 1; x < w; x++) {
+          const i = (y * w + x) * 4;
+          s += Math.abs(d[i] - d[i - 4]) + Math.abs(d[i + 1] - d[i - 3]);
+          n++;
+        }
+      return s / n;
+    },
+    [x0, y0, x1, y1],
+  );
 
-test('画質: ハイライト-100で明るい所が濁らない・明瞭度-100で全体がぼけない・HSLは色の境目でも効く', async ({ page }) => {
+test('画質: ハイライト-100で明るい所が濁らない・明瞭度-100で全体がぼけない・HSLは色の境目でも効く', async ({
+  page,
+}) => {
   await openWith(page);
   const ridge = [0.2, 0.3, 0.45, 0.65]; // 山の稜線と人物の周り
   const d0 = await detail(page, ridge);
@@ -369,7 +467,9 @@ test('画質: ハイライト-100で明るい所が濁らない・明瞭度-100�
   expect(g1 - r1).toBeLessThan((g0 - r0) * 0.35);
 });
 
-test('枠と余白をつけても、書き出しは端末の上限（約1,670万画素）を超えない・メニューは選ぶと閉じる', async ({ page }) => {
+test('枠と余白をつけても、書き出しは端末の上限（約1,670万画素）を超えない・メニューは選ぶと閉じる', async ({
+  page,
+}) => {
   await page.goto(URL0);
   await page.locator('#open-file').setInputFiles(await makePhoto(page, { w: 4032, h: 3024 }));
   await expect(page.locator('canvas.view')).toBeVisible({ timeout: 20000 });

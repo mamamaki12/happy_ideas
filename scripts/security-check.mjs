@@ -10,13 +10,22 @@ import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SKIP = new Set(['node_modules', '.git', 'test-results', 'playwright-report', 'tests', 'scripts', '_site']);
+const SKIP = new Set([
+  'node_modules',
+  '.git',
+  'test-results',
+  'playwright-report',
+  'tests',
+  'scripts',
+  '_site',
+]);
 const files = [];
 (function walk(d) {
   for (const n of readdirSync(d)) {
     if (SKIP.has(n)) continue;
     const p = join(d, n);
-    if (statSync(p).isDirectory()) walk(p); else if (/\.(js|mjs|html)$/.test(n)) files.push(p);
+    if (statSync(p).isDirectory()) walk(p);
+    else if (/\.(js|mjs|html)$/.test(n)) files.push(p);
   }
 })(root);
 
@@ -41,27 +50,41 @@ for (const f of files) {
     const csp = src.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/);
     if (!csp) problems.push(`${rel}: CSP がない`);
     else {
-      if (!/script-src 'self'(;|$)/.test(csp[1])) problems.push(`${rel}: script-src が 'self' のみになっていない`);
+      if (!/script-src 'self'(;|$)/.test(csp[1]))
+        problems.push(`${rel}: script-src が 'self' のみになっていない`);
       if (!/object-src 'none'/.test(csp[1])) problems.push(`${rel}: object-src 'none' がない`);
       if (/unsafe-(inline|eval)/.test(csp[1])) problems.push(`${rel}: CSP に unsafe-* がある`);
     }
-    for (const m of src.matchAll(/<script[^>]+src="([^"]+)"/g)) if (/^(https?:)?\/\//.test(m[1])) problems.push(`${rel}: 外部スクリプト ${m[1]}`);
-    for (const m of src.matchAll(/<a\s[^>]*target="_blank"[^>]*>/g)) if (!/rel="[^"]*noopener/.test(m[0])) problems.push(`${rel}: target=_blank に rel=noopener がない`);
+    for (const m of src.matchAll(/<script[^>]+src="([^"]+)"/g))
+      if (/^(https?:)?\/\//.test(m[1])) problems.push(`${rel}: 外部スクリプト ${m[1]}`);
+    for (const m of src.matchAll(/<a\s[^>]*target="_blank"[^>]*>/g))
+      if (!/rel="[^"]*noopener/.test(m[0]))
+        problems.push(`${rel}: target=_blank に rel=noopener がない`);
   } else {
     src.split('\n').forEach((line, i) => {
       for (const [re, msg] of JS_RULES) if (re.test(line)) problems.push(`${rel}:${i + 1}: ${msg}`);
-      if (/target:\s*'_blank'/.test(line) && !/rel:\s*'[^']*noopener/.test(line)) problems.push(`${rel}:${i + 1}: target=_blank に rel=noopener がない`);
+      if (/target:\s*'_blank'/.test(line) && !/rel:\s*'[^']*noopener/.test(line))
+        problems.push(`${rel}:${i + 1}: target=_blank に rel=noopener がない`);
     });
-    if (/import\s[^;]*from\s+['"]https?:/.test(src)) problems.push(`${rel}: 外部モジュールの import`);
+    if (/import\s[^;]*from\s+['"]https?:/.test(src))
+      problems.push(`${rel}: 外部モジュールの import`);
   }
-  if (/sk-ant-[A-Za-z0-9_-]{8,}/.test(src)) problems.push(`${rel}: APIキーらしき文字列（sk-ant-…）`);
-  if (!/^(server|functions)\//.test(rel.replaceAll('\\', '/')) && /api\.anthropic\.com|x-api-key|anthropic-dangerous-direct-browser-access/i.test(src)) {
-    problems.push(`${rel}: ブラウザ側のコードから Anthropic API を直接呼んでいる（中継サーバー経由にする）`);
+  if (/sk-ant-[A-Za-z0-9_-]{8,}/.test(src))
+    problems.push(`${rel}: APIキーらしき文字列（sk-ant-…）`);
+  if (
+    !/^(server|functions)\//.test(rel.replaceAll('\\', '/')) &&
+    /api\.anthropic\.com|x-api-key|anthropic-dangerous-direct-browser-access/i.test(src)
+  ) {
+    problems.push(
+      `${rel}: ブラウザ側のコードから Anthropic API を直接呼んでいる（中継サーバー経由にする）`,
+    );
   }
 }
 
 if (problems.length) {
-  console.error(`✗ セキュリティチェック: ${problems.length} 件の問題\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+  console.error(
+    `✗ セキュリティチェック: ${problems.length} 件の問題\n${problems.map((p) => `  - ${p}`).join('\n')}`,
+  );
   process.exit(1);
 }
 console.log(`✓ セキュリティチェック: ${files.length} ファイル、問題なし`);
