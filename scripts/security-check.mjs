@@ -61,9 +61,12 @@ for (const f of files) {
       if (!/rel="[^"]*noopener/.test(m[0]))
         problems.push(`${rel}: target=_blank に rel=noopener がない`);
   } else {
-    src.split('\n').forEach((line, i) => {
+    const lines = src.split('\n');
+    lines.forEach((line, i) => {
       for (const [re, msg] of JS_RULES) if (re.test(line)) problems.push(`${rel}:${i + 1}: ${msg}`);
-      if (/target:\s*'_blank'/.test(line) && !/rel:\s*'[^']*noopener/.test(line))
+      // 整形でオブジェクトのキーが別の行に分かれるので、前後3行をまとめて見る
+      const near = lines.slice(Math.max(0, i - 3), i + 4).join('\n');
+      if (/target:\s*'_blank'/.test(line) && !/rel:\s*'[^']*noopener/.test(near))
         problems.push(`${rel}:${i + 1}: target=_blank に rel=noopener がない`);
     });
     if (/import\s[^;]*from\s+['"]https?:/.test(src))
