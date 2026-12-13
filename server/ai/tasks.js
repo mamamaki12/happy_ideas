@@ -4,7 +4,14 @@
 import { S } from './schema.js';
 
 const SCENES = ['cafe', 'directions', 'hotel', 'shopping', 'smalltalk', 'interview'];
-const SCENE_LABEL = { cafe: 'カフェで注文する', directions: '道を聞く・教える', hotel: 'ホテルのチェックイン', shopping: '買い物（サイズや値段を聞く）', smalltalk: '初対面の雑談', interview: '英語の面接' };
+const SCENE_LABEL = {
+  cafe: 'カフェで注文する',
+  directions: '道を聞く・教える',
+  hotel: 'ホテルのチェックイン',
+  shopping: '買い物（サイズや値段を聞く）',
+  smalltalk: '初対面の雑談',
+  interview: '英語の面接',
+};
 const LANG_LABEL = { ja: '日本語', en: 'English', 'zh-Hans': '简体中文', ko: '한국어' };
 
 export const TASKS = {
@@ -23,9 +30,17 @@ export const TASKS = {
     output: S.obj({
       title: S.str(80, 'プリントの題名'),
       summary: S.str(300, '保護者向けの2〜3文の要約'),
-      events: S.arr(S.obj({ date: S.date(), time: S.time(), title: S.str(60), note: S.str(120) }), 10, '行事・予定'),
+      events: S.arr(
+        S.obj({ date: S.date(), time: S.time(), title: S.str(60), note: S.str(120) }),
+        10,
+        '行事・予定',
+      ),
       items: S.arr(S.str(40), 20, '持ち物'),
-      todos: S.arr(S.obj({ text: S.str(100), due: S.date() }), 10, '保護者がやること（提出・集金・申込など）'),
+      todos: S.arr(
+        S.obj({ text: S.str(100), due: S.date() }),
+        10,
+        '保護者がやること（提出・集金・申込など）',
+      ),
     }),
   },
 
@@ -33,7 +48,10 @@ export const TASKS = {
   'scam-check': {
     name: 'あやしいメッセージ判定',
     image: 'optional',
-    fields: { text: { type: 'text', max: 3000, label: '判定するメッセージ' }, from: { type: 'text', max: 100, label: '差出人の表示' } },
+    fields: {
+      text: { type: 'text', max: 3000, label: '判定するメッセージ' },
+      from: { type: 'text', max: 100, label: '差出人の表示' },
+    },
     needsOne: ['text', 'image'],
     maxTokens: 1000,
     system: [
@@ -57,7 +75,11 @@ export const TASKS = {
   'fridge-recipe': {
     name: '冷蔵庫の写真で献立',
     image: 'required',
-    fields: { servings: { type: 'int', min: 1, max: 8, label: '人数' }, minutes: { type: 'enum', values: ['20', '10', '40'], label: '調理時間の上限（分）' }, avoid: { type: 'text', max: 100, label: '避けたい食材' } },
+    fields: {
+      servings: { type: 'int', min: 1, max: 8, label: '人数' },
+      minutes: { type: 'enum', values: ['20', '10', '40'], label: '調理時間の上限（分）' },
+      avoid: { type: 'text', max: 100, label: '避けたい食材' },
+    },
     maxTokens: 2000,
     system: [
       '冷蔵庫や食材の写真から、写っている食材を挙げ、それを使った家庭料理を3つ提案する。',
@@ -66,10 +88,17 @@ export const TASKS = {
     ],
     output: S.obj({
       ingredients: S.arr(S.str(30), 30, '写真に写っている食材'),
-      recipes: S.arr(S.obj({
-        name: S.str(40), minutes: S.int(1, 120), uses: S.arr(S.str(30), 10, '写真の食材のうち使うもの'),
-        extra: S.arr(S.str(30), 10, '写真にない材料'), steps: S.arr(S.str(120), 8), tip: S.str(100),
-      }), 3),
+      recipes: S.arr(
+        S.obj({
+          name: S.str(40),
+          minutes: S.int(1, 120),
+          uses: S.arr(S.str(30), 10, '写真の食材のうち使うもの'),
+          extra: S.arr(S.str(30), 10, '写真にない材料'),
+          steps: S.arr(S.str(120), 8),
+          tip: S.str(100),
+        }),
+        3,
+      ),
       note: S.str(150, '食材の保存や注意点'),
     }),
   },
@@ -79,8 +108,16 @@ export const TASKS = {
     name: 'やわらか言い換え',
     fields: {
       text: { type: 'text', max: 1500, required: true, label: '下書き' },
-      to: { type: 'enum', values: ['上司', '同僚', '取引先', '友人', 'ママ友・パパ友', '家族', '先生'], label: '相手' },
-      purpose: { type: 'enum', values: ['断る', 'お願いする', '催促する', '謝る', '伝える'], label: '目的' },
+      to: {
+        type: 'enum',
+        values: ['上司', '同僚', '取引先', '友人', 'ママ友・パパ友', '家族', '先生'],
+        label: '相手',
+      },
+      purpose: {
+        type: 'enum',
+        values: ['断る', 'お願いする', '催促する', '謝る', '伝える'],
+        label: '目的',
+      },
     },
     maxTokens: 1500,
     system: [
@@ -121,7 +158,10 @@ export const TASKS = {
   'menu-reader': {
     name: 'メニューまるわかり',
     image: 'required',
-    fields: { lang: { type: 'enum', values: Object.keys(LANG_LABEL) }, avoid: { type: 'text', max: 100, label: '避けたい食材' } },
+    fields: {
+      lang: { type: 'enum', values: Object.keys(LANG_LABEL) },
+      avoid: { type: 'text', max: 100, label: '避けたい食材' },
+    },
     maxTokens: 2500,
     system: [
       '飲食店のメニューや看板の写真を、指定の言語で説明する。料理名だけでなく、どんな料理かを短く説明する。',
@@ -129,10 +169,17 @@ export const TASKS = {
       '避けたい食材に当たりそうな料理は warn を true にする。値段は写真の通りに書く。',
     ],
     output: S.obj({
-      items: S.arr(S.obj({
-        original: S.str(60, '写真の表記'), name: S.str(60, '指定言語での名前'), desc: S.str(150), price: S.str(20),
-        flags: S.arr(S.str(20), 8, 'アレルゲン・豚肉・アルコール・生もの・辛い など（指定言語）'), warn: S.bool(),
-      }), 25),
+      items: S.arr(
+        S.obj({
+          original: S.str(60, '写真の表記'),
+          name: S.str(60, '指定言語での名前'),
+          desc: S.str(150),
+          price: S.str(20),
+          flags: S.arr(S.str(20), 8, 'アレルゲン・豚肉・アルコール・生もの・辛い など（指定言語）'),
+          warn: S.bool(),
+        }),
+        25,
+      ),
       note: S.str(150, '注意（アレルゲンは推定であることなど）'),
     }),
     userText: (f) => `説明に使う言語: ${LANG_LABEL[f.lang]}`,
@@ -141,7 +188,10 @@ export const TASKS = {
   // 107 なぜなぜ博士
   'why-hakase': {
     name: 'なぜなぜ博士',
-    fields: { question: { type: 'text', max: 200, required: true, label: '子どもの質問' }, age: { type: 'int', min: 3, max: 12, label: '子どもの年齢' } },
+    fields: {
+      question: { type: 'text', max: 200, required: true, label: '子どもの質問' },
+      age: { type: 'int', min: 3, max: 12, label: '子どもの年齢' },
+    },
     maxTokens: 800,
     system: [
       '子どもの「なんで？」に、指定の年齢の子が分かる言葉で答える博士。やさしく、正確に、短く。',
@@ -149,7 +199,11 @@ export const TASKS = {
       '危ないこと・大人の話題・個人情報についての質問には答えず、おうちの人に聞くよう伝える。',
       'try は家でできる安全な観察や実験。火・刃物・薬品は使わない。',
     ],
-    output: S.obj({ answer: S.str(400), try: S.str(150, 'やってみよう（安全なもの）。なければ空文字'), next: S.str(80, '次に考えてみたくなる問い') }),
+    output: S.obj({
+      answer: S.str(400),
+      try: S.str(150, 'やってみよう（安全なもの）。なければ空文字'),
+      next: S.str(80, '次に考えてみたくなる問い'),
+    }),
   },
 
   // 108 英会話ロールプレイ
@@ -169,8 +223,11 @@ export const TASKS = {
       '場面と関係ない依頼には乗らず、ロールプレイに戻す。',
     ],
     output: S.obj({
-      reply: S.str(300, '相手役の英語の返事'), reply_ja: S.str(300, '返事の日本語訳'),
-      correction: S.str(200), better: S.str(200), hint_ja: S.str(150, '次に言えそうなことのヒント（日本語）'),
+      reply: S.str(300, '相手役の英語の返事'),
+      reply_ja: S.str(300, '返事の日本語訳'),
+      correction: S.str(200),
+      better: S.str(200),
+      hint_ja: S.str(150, '次に言えそうなことのヒント（日本語）'),
     }),
     userText: (f) => `場面: ${SCENE_LABEL[f.scene]} ／ レベル: ${f.level}`,
   },
@@ -187,8 +244,17 @@ export const TASKS = {
       '読めない金額は推測しない（0にする）。合計はレシートに書かれた合計を使う。',
     ],
     output: S.obj({
-      store: S.str(40), date: S.date(), total: S.int(0, 10000000),
-      items: S.arr(S.obj({ name: S.str(40), price: S.int(-1000000, 10000000), category: S.enum(['食費', '日用品', '外食', '交通', '趣味', '医療', 'その他'], 'その他') }), 40),
+      store: S.str(40),
+      date: S.date(),
+      total: S.int(0, 10000000),
+      items: S.arr(
+        S.obj({
+          name: S.str(40),
+          price: S.int(-1000000, 10000000),
+          category: S.enum(['食費', '日用品', '外食', '交通', '趣味', '医療', 'その他'], 'その他'),
+        }),
+        40,
+      ),
     }),
   },
 
@@ -198,7 +264,11 @@ export const TASKS = {
     fields: {
       notes: { type: 'text', max: 1500, required: true, label: '利用者のメモ' },
       oshi: { type: 'text', max: 40, label: '推しの名前' },
-      kind: { type: 'enum', values: ['ファンレター', '感想ポスト', 'お祝いメッセージ'], label: '種類' },
+      kind: {
+        type: 'enum',
+        values: ['ファンレター', '感想ポスト', 'お祝いメッセージ'],
+        label: '種類',
+      },
       length: { type: 'enum', values: ['ふつう', '短め', '長め'], label: '長さ' },
     },
     maxTokens: 1500,
@@ -207,7 +277,11 @@ export const TASKS = {
       'メモにある気持ちや出来事を中心にし、利用者らしい言葉を残す。推しについての事実を作らない。',
       '相手の負担になること（返事の要求・私生活への詮索・過度なお願い）は入れない。感想ポストは140字程度、ハッシュタグは入れない。',
     ],
-    output: S.obj({ title: S.str(40, '短い題'), text: S.str(1200), tips: S.arr(S.str(100), 3, '送る前に見直すとよい点') }),
+    output: S.obj({
+      title: S.str(40, '短い題'),
+      text: S.str(1200),
+      tips: S.arr(S.str(100), 3, '送る前に見直すとよい点'),
+    }),
   },
 };
 

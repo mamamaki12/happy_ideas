@@ -239,59 +239,101 @@ void main() {
 
 function hueToRgbOffset(h, s) {
   // 色相 h（度）の色を、平均0のずれとして返す（明るさを変えずに色だけのせる）
-  const k = (n) => { const x = (n + h / 30) % 12; return 0.5 - 0.5 * Math.max(-1, Math.min(x - 3, 9 - x, 1)); };
-  const rgb = [k(0), k(8), k(4)]; const m = (rgb[0] + rgb[1] + rgb[2]) / 3;
+  const k = (n) => {
+    const x = (n + h / 30) % 12;
+    return 0.5 - 0.5 * Math.max(-1, Math.min(x - 3, 9 - x, 1));
+  };
+  const rgb = [k(0), k(8), k(4)];
+  const m = (rgb[0] + rgb[1] + rgb[2]) / 3;
   return rgb.map((v) => (v - m) * (s / 100) * 0.35);
 }
 
 export class Engine {
   constructor(canvas) {
     this.canvas = canvas;
-    const gl = canvas.getContext('webgl2', { premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false });
+    const gl = canvas.getContext('webgl2', {
+      premultipliedAlpha: false,
+      preserveDrawingBuffer: true,
+      antialias: false,
+    });
     if (!gl) throw new Error('webgl2');
     this.gl = gl;
-    this.maxSize = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+    this.maxSize = Math.min(
+      gl.getParameter(gl.MAX_TEXTURE_SIZE),
+      gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+      ...gl.getParameter(gl.MAX_VIEWPORT_DIMS),
+    );
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    this.progs = { geo: this.program(GEO_FRAG), blur: this.program(BLUR_FRAG), copy: this.program(COPY_FRAG), main: this.program(MAIN_FRAG) };
-    this.src = this.texture(); this.lut = this.texture(); this.mask = this.texture();
+    this.progs = {
+      geo: this.program(GEO_FRAG),
+      blur: this.program(BLUR_FRAG),
+      copy: this.program(COPY_FRAG),
+      main: this.program(MAIN_FRAG),
+    };
+    this.src = this.texture();
+    this.lut = this.texture();
+    this.mask = this.texture();
     gl.bindTexture(gl.TEXTURE_2D, this.mask);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     this.fbs = {};
     this.lutKey = '';
-    this.srcW = 1; this.srcH = 1;
+    this.srcW = 1;
+    this.srcH = 1;
   }
 
   program(frag) {
     const gl = this.gl;
-    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const sh = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    };
     const p = gl.createProgram();
-    gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, frag));
-    gl.bindAttribLocation(p, 0, 'aPos'); gl.linkProgram(p);
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, frag));
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    const loc = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(p, i); const name = u.name.replace(/\[0\]$/, ''); loc[name] = gl.getUniformLocation(p, u.name); }
+    const loc = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) {
+      const u = gl.getActiveUniform(p, i);
+      const name = u.name.replace(/\[0\]$/, '');
+      loc[name] = gl.getUniformLocation(p, u.name);
+    }
     return { p, loc };
   }
 
   texture() {
-    const gl = this.gl; const t = gl.createTexture();
+    const gl = this.gl;
+    const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return t;
   }
 
   fb(name, w, h) {
-    const gl = this.gl; let f = this.fbs[name];
+    const gl = this.gl;
+    let f = this.fbs[name];
     if (f && f.w === w && f.h === h) return f;
-    if (f) { gl.deleteTexture(f.tex); gl.deleteFramebuffer(f.fb); }
+    if (f) {
+      gl.deleteTexture(f.tex);
+      gl.deleteFramebuffer(f.fb);
+    }
     const tex = this.texture();
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    f = { tex, fb, w, h }; this.fbs[name] = f;
+    f = { tex, fb, w, h };
+    this.fbs[name] = f;
     return f;
   }
 
@@ -301,7 +343,8 @@ export class Engine {
     gl.bindTexture(gl.TEXTURE_2D, this.src);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    this.srcW = w; this.srcH = h;
+    this.srcW = w;
+    this.srcH = h;
   }
 
   /** ブラシの部分補正のマスク { width, height, data: Uint8Array }（RGBA の各チャンネルが1つのブラシ。元写真の座標） */
@@ -309,7 +352,17 @@ export class Engine {
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.mask);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, mask.width, mask.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, mask.data);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA8,
+      mask.width,
+      mask.height,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      mask.data,
+    );
   }
 
   draw(prog, target, w, h) {
@@ -317,20 +370,33 @@ export class Engine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fb : null);
     gl.viewport(0, 0, w, h);
     gl.useProgram(prog.p);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
   bindTex(prog, name, tex, unit) {
-    const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(prog.loc[name], unit);
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(prog.loc[name], unit);
   }
 
   setGeo(prog, geo) {
-    const gl = this.gl; const p = geoParams(geo, this.srcW, this.srcH); const L = prog.loc;
-    gl.uniform4f(L.uCrop, ...p.crop); gl.uniform2f(L.uOSize, ...p.size);
-    gl.uniform1f(L.uCos, p.cos); gl.uniform1f(L.uSin, p.sin); gl.uniform1f(L.uZoom, p.zoom);
-    gl.uniform1f(L.uPa, p.pa); gl.uniform1f(L.uPb, p.pb); gl.uniform1f(L.uPk, p.pk);
-    gl.uniform1i(L.uRot, p.rot); gl.uniform1i(L.uFlipH, p.flipH); gl.uniform1i(L.uFlipV, p.flipV);
+    const gl = this.gl;
+    const p = geoParams(geo, this.srcW, this.srcH);
+    const L = prog.loc;
+    gl.uniform4f(L.uCrop, ...p.crop);
+    gl.uniform2f(L.uOSize, ...p.size);
+    gl.uniform1f(L.uCos, p.cos);
+    gl.uniform1f(L.uSin, p.sin);
+    gl.uniform1f(L.uZoom, p.zoom);
+    gl.uniform1f(L.uPa, p.pa);
+    gl.uniform1f(L.uPb, p.pb);
+    gl.uniform1f(L.uPk, p.pk);
+    gl.uniform1i(L.uRot, p.rot);
+    gl.uniform1i(L.uFlipH, p.flipH);
+    gl.uniform1i(L.uFlipV, p.flipV);
   }
 
   /**
@@ -339,90 +405,203 @@ export class Engine {
    */
   render(state, outW, outH, { bypass = false, showMask = -1 } = {}) {
     const gl = this.gl;
-    if (this.canvas.width !== outW || this.canvas.height !== outH) { this.canvas.width = outW; this.canvas.height = outH; }
+    if (this.canvas.width !== outW || this.canvas.height !== outH) {
+      this.canvas.width = outW;
+      this.canvas.height = outH;
+    }
     // 1. 幾何
     const geo = this.fb('geo', outW, outH);
-    const pg = this.progs.geo; gl.useProgram(pg.p);
-    this.bindTex(pg, 'uSrc', this.src, 0); this.setGeo(pg, state.geo);
+    const pg = this.progs.geo;
+    gl.useProgram(pg.p);
+    this.bindTex(pg, 'uSrc', this.src, 0);
+    this.setGeo(pg, state.geo);
     this.draw(pg, geo, outW, outH);
     // 2. ぼかし（長辺 192px に縮小 → 縦横にぼかす ×2）
     const s = 192 / Math.max(outW, outH);
-    const bw = Math.max(4, Math.round(outW * Math.min(1, s))); const bh = Math.max(4, Math.round(outH * Math.min(1, s)));
+    const bw = Math.max(4, Math.round(outW * Math.min(1, s)));
+    const bh = Math.max(4, Math.round(outH * Math.min(1, s)));
     // 段階的に縮小してちらつき（エイリアス）を防ぐ
-    let prev = geo; let lw = outW; let lh = outH; let step = 0;
+    let prev = geo;
+    let lw = outW;
+    let lh = outH;
+    let step = 0;
     let mid = Math.max(outW, outH) <= 720 ? geo : null; // 明瞭度用（長辺720px前後）
     while (lw / 2 > bw && lh / 2 > bh && step < 6) {
-      lw = Math.max(bw, Math.round(lw / 2)); lh = Math.max(bh, Math.round(lh / 2));
-      const f = this.fb(`down${step}`, lw, lh); const pc = this.progs.copy; gl.useProgram(pc.p); this.bindTex(pc, 'uTex', prev.tex, 0); this.draw(pc, f, lw, lh); prev = f; step++;
+      lw = Math.max(bw, Math.round(lw / 2));
+      lh = Math.max(bh, Math.round(lh / 2));
+      const f = this.fb(`down${step}`, lw, lh);
+      const pc = this.progs.copy;
+      gl.useProgram(pc.p);
+      this.bindTex(pc, 'uTex', prev.tex, 0);
+      this.draw(pc, f, lw, lh);
+      prev = f;
+      step++;
       if (!mid && Math.max(lw, lh) <= 720) mid = f;
     }
     if (!mid) mid = prev;
-    const m1 = this.fb('mid1', mid.w, mid.h); const m2 = this.fb('mid2', mid.w, mid.h);
+    const m1 = this.fb('mid1', mid.w, mid.h);
+    const m2 = this.fb('mid2', mid.w, mid.h);
     {
       const pbm = this.progs.blur;
-      gl.useProgram(pbm.p); this.bindTex(pbm, 'uTex', mid.tex, 0); gl.uniform2f(pbm.loc.uDir, 1 / mid.w, 0); this.draw(pbm, m2, mid.w, mid.h);
-      gl.useProgram(pbm.p); this.bindTex(pbm, 'uTex', m2.tex, 0); gl.uniform2f(pbm.loc.uDir, 0, 1 / mid.h); this.draw(pbm, m1, mid.w, mid.h);
+      gl.useProgram(pbm.p);
+      this.bindTex(pbm, 'uTex', mid.tex, 0);
+      gl.uniform2f(pbm.loc.uDir, 1 / mid.w, 0);
+      this.draw(pbm, m2, mid.w, mid.h);
+      gl.useProgram(pbm.p);
+      this.bindTex(pbm, 'uTex', m2.tex, 0);
+      gl.uniform2f(pbm.loc.uDir, 0, 1 / mid.h);
+      this.draw(pbm, m1, mid.w, mid.h);
     }
-    const b1 = this.fb('blur1', bw, bh); const b2 = this.fb('blur2', bw, bh);
-    const pc = this.progs.copy; gl.useProgram(pc.p); this.bindTex(pc, 'uTex', prev.tex, 0); this.draw(pc, b1, bw, bh);
+    const b1 = this.fb('blur1', bw, bh);
+    const b2 = this.fb('blur2', bw, bh);
+    const pc = this.progs.copy;
+    gl.useProgram(pc.p);
+    this.bindTex(pc, 'uTex', prev.tex, 0);
+    this.draw(pc, b1, bw, bh);
     const pb = this.progs.blur;
     for (let i = 0; i < 2; i++) {
-      gl.useProgram(pb.p); this.bindTex(pb, 'uTex', b1.tex, 0); gl.uniform2f(pb.loc.uDir, 1.5 / bw, 0); this.draw(pb, b2, bw, bh);
-      gl.useProgram(pb.p); this.bindTex(pb, 'uTex', b2.tex, 0); gl.uniform2f(pb.loc.uDir, 0, 1.5 / bh); this.draw(pb, b1, bw, bh);
+      gl.useProgram(pb.p);
+      this.bindTex(pb, 'uTex', b1.tex, 0);
+      gl.uniform2f(pb.loc.uDir, 1.5 / bw, 0);
+      this.draw(pb, b2, bw, bh);
+      gl.useProgram(pb.p);
+      this.bindTex(pb, 'uTex', b2.tex, 0);
+      gl.uniform2f(pb.loc.uDir, 0, 1.5 / bh);
+      this.draw(pb, b1, bw, bh);
     }
     // 3. 色
-    const pm = this.progs.main; const L = pm.loc; gl.useProgram(pm.p);
-    this.bindTex(pm, 'uGeo', geo.tex, 0); this.bindTex(pm, 'uBlur', b1.tex, 1); this.bindTex(pm, 'uBlurMid', m1.tex, 4);
+    const pm = this.progs.main;
+    const L = pm.loc;
+    gl.useProgram(pm.p);
+    this.bindTex(pm, 'uGeo', geo.tex, 0);
+    this.bindTex(pm, 'uBlur', b1.tex, 1);
+    this.bindTex(pm, 'uBlurMid', m1.tex, 4);
     const key = JSON.stringify(state.curves);
     if (key !== this.lutKey) {
       gl.bindTexture(gl.TEXTURE_2D, this.lut);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, curvesLut(state.curves));
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA8,
+        256,
+        1,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        curvesLut(state.curves),
+      );
       this.lutKey = key;
     }
-    this.bindTex(pm, 'uLut', this.lut, 2); this.bindTex(pm, 'uMask', this.mask, 3);
-    gl.uniform1i(L.uUseLut, key === '{"rgb":[[0,0],[1,1]],"r":[[0,0],[1,1]],"g":[[0,0],[1,1]],"b":[[0,0],[1,1]]}' ? 0 : 1);
-    gl.uniform1i(L.uBypass, bypass ? 1 : 0); gl.uniform1i(L.uShowMask, showMask);
+    this.bindTex(pm, 'uLut', this.lut, 2);
+    this.bindTex(pm, 'uMask', this.mask, 3);
+    gl.uniform1i(
+      L.uUseLut,
+      key === '{"rgb":[[0,0],[1,1]],"r":[[0,0],[1,1]],"g":[[0,0],[1,1]],"b":[[0,0],[1,1]]}' ? 0 : 1,
+    );
+    gl.uniform1i(L.uBypass, bypass ? 1 : 0);
+    gl.uniform1i(L.uShowMask, showMask);
     gl.uniform1i(L.uUseNbr, state.adj.sharpen > 0 || state.adj.noise > 0 ? 1 : 0);
-    gl.uniform1i(L.uUseHsl, HSL_BANDS.some(([k]) => state.hsl[k].h || state.hsl[k].s || state.hsl[k].l) ? 1 : 0);
-    gl.uniform2f(L.uTexel, 1 / outW, 1 / outH); gl.uniform1f(L.uDetailStep, Math.max(1, Math.max(outW, outH) / 2000));
-    gl.uniform2f(L.uOutSize, outW, outH); gl.uniform2f(L.uSrcSize, this.srcW, this.srcH);
+    gl.uniform1i(
+      L.uUseHsl,
+      HSL_BANDS.some(([k]) => state.hsl[k].h || state.hsl[k].s || state.hsl[k].l) ? 1 : 0,
+    );
+    gl.uniform2f(L.uTexel, 1 / outW, 1 / outH);
+    gl.uniform1f(L.uDetailStep, Math.max(1, Math.max(outW, outH) / 2000));
+    gl.uniform2f(L.uOutSize, outW, outH);
+    gl.uniform2f(L.uSrcSize, this.srcW, this.srcH);
     this.setGeo(pm, state.geo);
-    const a = state.adj; const f = (k) => (a[k] || 0) / 100;
-    for (const k of ['exposure', 'brightness', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint', 'vibrance', 'saturation', 'clarity', 'dehaze', 'sharpen', 'noise', 'vignette', 'vignetteMid', 'grain', 'grainSize', 'fade', 'bloom', 'halation']) {
+    const a = state.adj;
+    const f = (k) => (a[k] || 0) / 100;
+    for (const k of [
+      'exposure',
+      'brightness',
+      'contrast',
+      'highlights',
+      'shadows',
+      'whites',
+      'blacks',
+      'temp',
+      'tint',
+      'vibrance',
+      'saturation',
+      'clarity',
+      'dehaze',
+      'sharpen',
+      'noise',
+      'vignette',
+      'vignetteMid',
+      'grain',
+      'grainSize',
+      'fade',
+      'bloom',
+      'halation',
+    ]) {
       gl.uniform1f(L[`u${k[0].toUpperCase()}${k.slice(1)}`], f(k));
     }
-    gl.uniform3fv(L.uHsl, HSL_BANDS.flatMap(([k]) => [state.hsl[k].h / 100, state.hsl[k].s / 100, state.hsl[k].l / 100]));
-    gl.uniform1fv(L.uHslHue, HSL_BANDS.map(([, , deg]) => deg / 360));
+    gl.uniform3fv(
+      L.uHsl,
+      HSL_BANDS.flatMap(([k]) => [
+        state.hsl[k].h / 100,
+        state.hsl[k].s / 100,
+        state.hsl[k].l / 100,
+      ]),
+    );
+    gl.uniform1fv(
+      L.uHslHue,
+      HSL_BANDS.map(([, , deg]) => deg / 360),
+    );
     gl.uniform3fv(L.uGradeSh, hueToRgbOffset(state.grade.shadows.h, state.grade.shadows.s));
     gl.uniform3fv(L.uGradeMid, hueToRgbOffset(state.grade.mids.h, state.grade.mids.s));
     gl.uniform3fv(L.uGradeHi, hueToRgbOffset(state.grade.highs.h, state.grade.highs.s));
     gl.uniform1f(L.uGradeBal, state.grade.balance / 100);
     // 部分補正
     const types = Object.keys(LOCAL_TYPES);
-    const locs = state.locals.slice(0, 8); let brush = 0;
-    const A = new Float32Array(32); const B = new Float32Array(32); const J0 = new Float32Array(32); const J1 = new Float32Array(32); const J2 = new Float32Array(32);
+    const locs = state.locals.slice(0, 8);
+    let brush = 0;
+    const A = new Float32Array(32);
+    const B = new Float32Array(32);
+    const J0 = new Float32Array(32);
+    const J1 = new Float32Array(32);
+    const J2 = new Float32Array(32);
     locs.forEach((l, i) => {
       const t = types.indexOf(l.type);
-      A.set([t, l.invert ? 1 : 0, l.type === 'brush' ? brush++ : l.type === 'radial' ? l.feather / 100 : 0, 0], i * 4);
+      A.set(
+        [
+          t,
+          l.invert ? 1 : 0,
+          l.type === 'brush' ? brush++ : l.type === 'radial' ? l.feather / 100 : 0,
+          0,
+        ],
+        i * 4,
+      );
       if (l.type === 'linear') B.set([l.x1, l.y1, l.x2, l.y2], i * 4);
-      if (l.type === 'radial') B.set([l.cx, l.cy, l.rx * this.srcW / this.srcH, l.ry], i * 4);
+      if (l.type === 'radial') B.set([l.cx, l.cy, (l.rx * this.srcW) / this.srcH, l.ry], i * 4);
       if (l.type === 'color') B.set([l.hue / 360, l.range / 360, l.minSat / 100, 0], i * 4);
       if (l.type === 'luma') B.set([l.lo, l.hi, Math.max(0.01, l.soft), 0], i * 4);
-      const j = l.adj; const q = (k) => (j[k] || 0) / 100;
+      const j = l.adj;
+      const q = (k) => (j[k] || 0) / 100;
       J0.set([q('exposure'), q('contrast'), q('highlights'), q('shadows')], i * 4);
       J1.set([q('temp'), q('tint'), q('saturation'), q('clarity')], i * 4);
       J2.set([q('dehaze'), Math.max(0, q('blur')), 0, 0], i * 4);
     });
     gl.uniform1i(L.uLocalCount, locs.length);
-    gl.uniform4fv(L.uLocA, A); gl.uniform4fv(L.uLocB, B); gl.uniform4fv(L.uLocAdj0, J0); gl.uniform4fv(L.uLocAdj1, J1); gl.uniform4fv(L.uLocAdj2, J2);
+    gl.uniform4fv(L.uLocA, A);
+    gl.uniform4fv(L.uLocB, B);
+    gl.uniform4fv(L.uLocAdj0, J0);
+    gl.uniform4fv(L.uLocAdj1, J1);
+    gl.uniform4fv(L.uLocAdj2, J2);
     this.draw(pm, null, outW, outH);
   }
 
   /** 表示中の画像を小さく読み出す（ヒストグラム用） */
   readSmall(maxSide = 160) {
-    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
+    const c =
+      typeof OffscreenCanvas !== 'undefined'
+        ? new OffscreenCanvas(1, 1)
+        : document.createElement('canvas');
     const s = Math.min(1, maxSide / Math.max(this.canvas.width, this.canvas.height));
-    c.width = Math.max(1, Math.round(this.canvas.width * s)); c.height = Math.max(1, Math.round(this.canvas.height * s));
+    c.width = Math.max(1, Math.round(this.canvas.width * s));
+    c.height = Math.max(1, Math.round(this.canvas.height * s));
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(this.canvas, 0, 0, c.width, c.height);
     return ctx.getImageData(0, 0, c.width, c.height);
@@ -430,7 +609,10 @@ export class Engine {
 
   dispose() {
     const gl = this.gl;
-    for (const f of Object.values(this.fbs)) { gl.deleteTexture(f.tex); gl.deleteFramebuffer(f.fb); }
+    for (const f of Object.values(this.fbs)) {
+      gl.deleteTexture(f.tex);
+      gl.deleteFramebuffer(f.fb);
+    }
     for (const t of [this.src, this.lut, this.mask]) gl.deleteTexture(t);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }

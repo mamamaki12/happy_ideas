@@ -1,1 +1,5 @@
-.chore { flex-direction: column; min-height: 80px; border-radius: var(--radius); }
+.chore {
+  flex-direction: column;
+  min-height: 80px;
+  border-radius: var(--radius);
+}

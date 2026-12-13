@@ -6,7 +6,12 @@ import { scanFilter } from './logic.js';
 const app = $('#app');
 const pages = []; // { canvas, original }
 const out = h('section', { class: 'card' });
-const modeIn = h('select', { id: 'mode' }, h('option', { value: 'bw' }, '白黒（文字くっきり）'), h('option', { value: 'gray' }, 'グレー（写真入り）'));
+const modeIn = h(
+  'select',
+  { id: 'mode' },
+  h('option', { value: 'bw' }, '白黒（文字くっきり）'),
+  h('option', { value: 'gray' }, 'グレー（写真入り）'),
+);
 const thIn = h('input', { id: 'th', type: 'range', min: 30, max: 80, value: 55 });
 
 function process(src) {
@@ -21,29 +26,87 @@ function process(src) {
 
 async function addPage(blob, canvas) {
   let src = canvas;
-  if (!src) { const bmp = await createImageBitmap(blob); src = h('canvas', { width: bmp.width, height: bmp.height }); src.getContext('2d').drawImage(bmp, 0, 0); }
+  if (!src) {
+    const bmp = await createImageBitmap(blob);
+    src = h('canvas', { width: bmp.width, height: bmp.height });
+    src.getContext('2d').drawImage(bmp, 0, 0);
+  }
   pages.push({ original: src, canvas: process(src) });
   toast(`${pages.length}ページ目を追加しました`);
   draw();
 }
 
-function reprocess() { pages.forEach((p) => { p.canvas = process(p.original); }); draw(); }
+function reprocess() {
+  pages.forEach((p) => {
+    p.canvas = process(p.original);
+  });
+  draw();
+}
 modeIn.addEventListener('change', reprocess);
 thIn.addEventListener('change', reprocess);
 
 function draw() {
-  render(out, h('h2', {}, `スキャン結果（${pages.length}ページ）`),
-    pages.length === 0 ? h('p', { class: 'empty' }, '書類を明るい場所で、真上から撮りましょう') :
-      h('div', { class: 'pages' }, pages.map((p, i) => {
-        p.canvas.className = 'page';
-        p.canvas.setAttribute('role', 'img'); p.canvas.setAttribute('aria-label', `${i + 1}ページ目`);
-        return h('figure', {}, p.canvas, h('figcaption', { class: 'btn-row' },
-          h('button', { class: 'small', onclick: () => p.canvas.toBlob((b) => download(b, `scan-${i + 1}.png`), 'image/png') }, '保存'),
-          h('button', { class: 'small ghost', 'aria-label': `${i + 1}ページ目を削除`, onclick: () => { pages.splice(i, 1); draw(); } }, '削除')));
-      })));
+  render(
+    out,
+    h('h2', {}, `スキャン結果（${pages.length}ページ）`),
+    pages.length === 0
+      ? h('p', { class: 'empty' }, '書類を明るい場所で、真上から撮りましょう')
+      : h(
+          'div',
+          { class: 'pages' },
+          pages.map((p, i) => {
+            p.canvas.className = 'page';
+            p.canvas.setAttribute('role', 'img');
+            p.canvas.setAttribute('aria-label', `${i + 1}ページ目`);
+            return h(
+              'figure',
+              {},
+              p.canvas,
+              h(
+                'figcaption',
+                { class: 'btn-row' },
+                h(
+                  'button',
+                  {
+                    class: 'small',
+                    onclick: () =>
+                      p.canvas.toBlob((b) => download(b, `scan-${i + 1}.png`), 'image/png'),
+                  },
+                  '保存',
+                ),
+                h(
+                  'button',
+                  {
+                    class: 'small ghost',
+                    'aria-label': `${i + 1}ページ目を削除`,
+                    onclick: () => {
+                      pages.splice(i, 1);
+                      draw();
+                    },
+                  },
+                  '削除',
+                ),
+              ),
+            );
+          }),
+        ),
+  );
 }
 
 const cam = cameraPanel({ label: 'ページを撮る', maxSide: 1800, onPhoto: addPage });
-add(app, h('section', { class: 'card' }, cam.el,
-  h('div', { class: 'row', style: { marginTop: '12px' } }, h('div', {}, h('label', { for: 'mode' }, '仕上がり'), modeIn), h('div', {}, h('label', { for: 'th' }, '白黒のしきい値'), thIn))), out);
+add(
+  app,
+  h(
+    'section',
+    { class: 'card' },
+    cam.el,
+    h(
+      'div',
+      { class: 'row', style: { marginTop: '12px' } },
+      h('div', {}, h('label', { for: 'mode' }, '仕上がり'), modeIn),
+      h('div', {}, h('label', { for: 'th' }, '白黒のしきい値'), thIn),
+    ),
+  ),
+  out,
+);
 draw();

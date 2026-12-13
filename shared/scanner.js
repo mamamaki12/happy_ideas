@@ -9,40 +9,68 @@ export const barcodeSupported = () => 'BarcodeDetector' in window;
  * @param {{formats?: string[], title?: string}} opts
  */
 export async function scanBarcode({ formats, title = 'バーコードを枠に入れてください' } = {}) {
-  if (!barcodeSupported()) throw new Error('このブラウザはバーコード読み取りに対応していません（Chrome/Android推奨）。手入力してください。');
+  if (!barcodeSupported())
+    throw new Error(
+      'このブラウザはバーコード読み取りに対応していません（Chrome/Android推奨）。手入力してください。',
+    );
   const supported = await window.BarcodeDetector.getSupportedFormats();
   const use = formats ? formats.filter((f) => supported.includes(f)) : supported;
   const detector = new window.BarcodeDetector(use.length ? { formats: use } : undefined);
 
   return new Promise((resolve, reject) => {
-    let stream; let raf; let done = false;
+    let stream;
+    let raf;
+    let done = false;
     const video = h('video', { playsinline: true, muted: true, 'aria-label': 'カメラ映像' });
     const close = (val) => {
-      if (done) return; done = true;
-      cancelAnimationFrame(raf); stopStream(stream); overlay.remove();
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(raf);
+      stopStream(stream);
+      overlay.remove();
       resolve(val);
     };
-    const overlay = h('div', { class: 'scanner-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'スキャナー' },
+    const overlay = h(
+      'div',
+      {
+        class: 'scanner-overlay',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': 'スキャナー',
+      },
       h('p', { class: 'scanner-title' }, title),
       h('div', { class: 'scanner-frame' }, video, h('div', { class: 'scanner-box' })),
-      h('button', { type: 'button', class: 'big', onclick: () => close(null) }, 'キャンセル'));
+      h('button', { type: 'button', class: 'big', onclick: () => close(null) }, 'キャンセル'),
+    );
     document.body.append(overlay);
 
-    startCamera(video).then((s) => {
-      stream = s;
-      let last = 0;
-      const tick = async (t) => {
-        if (done) return;
-        if (t - last > 200 && video.readyState >= 2) {
-          last = t;
-          try {
-            const codes = await detector.detect(video);
-            if (codes.length) { vibrate(80); close(codes[0].rawValue); return; }
-          } catch { /* フレーム未準備などは無視 */ }
-        }
+    startCamera(video)
+      .then((s) => {
+        stream = s;
+        let last = 0;
+        const tick = async (t) => {
+          if (done) return;
+          if (t - last > 200 && video.readyState >= 2) {
+            last = t;
+            try {
+              const codes = await detector.detect(video);
+              if (codes.length) {
+                vibrate(80);
+                close(codes[0].rawValue);
+                return;
+              }
+            } catch {
+              /* フレーム未準備などは無視 */
+            }
+          }
+          raf = requestAnimationFrame(tick);
+        };
         raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-    }).catch((e) => { overlay.remove(); done = true; reject(e); });
+      })
+      .catch((e) => {
+        overlay.remove();
+        done = true;
+        reject(e);
+      });
   });
 }

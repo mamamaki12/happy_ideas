@@ -27,8 +27,14 @@ test('主催者が作ってQRを配り、参加者が2か所まわってコン�
   test.setTimeout(60000);
   const errors = trackErrors(page);
   const url = await makeRally(page);
-  for (const [name, file] of [['🖨 ポスター（A4）', 'rally-poster.png'], ['🪧 チェックポイント看板', 'rally-checkpoints.png']]) {
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name }).click()]);
+  for (const [name, file] of [
+    ['🖨 ポスター（A4）', 'rally-poster.png'],
+    ['🪧 チェックポイント看板', 'rally-checkpoints.png'],
+  ]) {
+    const [dl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name }).click(),
+    ]);
     expect(dl.suggestedFilename()).toBe(file);
   }
   // 参加者
@@ -38,11 +44,18 @@ test('主催者が作ってQRを配り、参加者が2か所まわってコン�
   await page.getByRole('button', { name: '📍 スタンプを押す' }).click();
   await expect(page.locator('.count')).toHaveText('1 / 2');
   // すぐ移動して押すと「速すぎ」
-  await context.setGeolocation({ latitude: 35.6850, longitude: 139.767125, accuracy: 10 });
+  await context.setGeolocation({ latitude: 35.685, longitude: 139.767125, accuracy: 10 });
   await page.getByRole('button', { name: '📍 スタンプを押す' }).click();
   await expect(page.getByText(/速すぎます/)).toBeVisible();
   // 5分後にしたことにする（直前のスタンプ時刻を書き換え）
-  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('happy:rally:st:')) { const v = JSON.parse(localStorage.getItem(k)); v[0].t -= 300000; localStorage.setItem(k, JSON.stringify(v)); } });
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage))
+      if (k.startsWith('happy:rally:st:')) {
+        const v = JSON.parse(localStorage.getItem(k));
+        v[0].t -= 300000;
+        localStorage.setItem(k, JSON.stringify(v));
+      }
+  });
   await page.reload();
   await page.getByRole('button', { name: '🧭 次のポイントへ案内' }).click();
   await expect(page.locator('.compass-dist')).toHaveText(/\d+ m/);
@@ -61,7 +74,11 @@ test('プレビューではスタンプが保存されない', async ({ page }) 
   await expect(page.getByText('プレビュー中')).toBeVisible();
   await page.getByRole('button', { name: '📍 スタンプを押す' }).click();
   await expect(page.locator('.count')).toHaveText('1 / 2');
-  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('happy:rally:st:')).length)).toBe(0);
+  expect(
+    await page.evaluate(
+      () => Object.keys(localStorage).filter((k) => k.startsWith('happy:rally:st:')).length,
+    ),
+  ).toBe(0);
 });
 
 test('壊れたURLはエラー・期間前は押せない', async ({ page }) => {
@@ -88,9 +105,16 @@ test('参加者画面を英語に切り替えられる（訪日客向け）', as
   await expect(page.getByRole('button', { name: '📍 スタンプを押す' })).toBeVisible();
 });
 
-test('位置情報が許可されていないときは、参加者の言語で直し方を案内する', async ({ page, browser }) => {
+test('位置情報が許可されていないときは、参加者の言語で直し方を案内する', async ({
+  page,
+  browser,
+}) => {
   const url = await makeRally(page);
-  const ctx = await browser.newContext({ locale: 'en-US', permissions: [], viewport: { width: 390, height: 844 } }); // 位置情報を許可していない端末
+  const ctx = await browser.newContext({
+    locale: 'en-US',
+    permissions: [],
+    viewport: { width: 390, height: 844 },
+  }); // 位置情報を許可していない端末
   const p = await ctx.newPage();
   await p.goto(url);
   await p.getByRole('button', { name: '📍 Get stamp' }).click();

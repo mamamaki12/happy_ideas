@@ -4,21 +4,44 @@
 import { test, expect } from '@playwright/test';
 import { trackErrors } from './helpers.js';
 
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
 const photo = { name: 'photo.png', mimeType: 'image/png', buffer: PNG };
 const XSS = '<img src=x onerror="window.__xss=1"><script>window.__xss=1</script>';
 
 /** 各アプリの「入力してボタンを押す」と、デモの結果に出るはずの文字 */
 const FLOWS = {
   'ai-print': { photo: true, button: 'AIで整理する', expect: '秋の遠足のお知らせ' },
-  'ai-scam-check': { fill: [['届いたメッセージ', '【配送】不在のため持ち帰りました http://example.invalid']], button: '詐欺かどうか調べる', expect: '危険度：高' },
+  'ai-scam-check': {
+    fill: [['届いたメッセージ', '【配送】不在のため持ち帰りました http://example.invalid']],
+    button: '詐欺かどうか調べる',
+    expect: '危険度：高',
+  },
   'ai-fridge-recipe': { photo: true, button: '献立を考えてもらう', expect: '豚キャベツのみそ炒め' },
-  'ai-soft-rewrite': { fill: [['下書き', '飲み会行けない']], button: 'やわらかく書き直す', expect: '丁寧' },
-  'ai-doc-explain': { photo: true, button: 'やさしく説明してもらう', expect: '国民健康保険料の納付書' },
+  'ai-soft-rewrite': {
+    fill: [['下書き', '飲み会行けない']],
+    button: 'やわらかく書き直す',
+    expect: '丁寧',
+  },
+  'ai-doc-explain': {
+    photo: true,
+    button: 'やさしく説明してもらう',
+    expect: '国民健康保険料の納付書',
+  },
   'ai-menu': { photo: true, button: '説明してもらう / Explain', expect: 'だし巻き' },
-  'ai-why': { fill: [['しつもん', 'そらはなんであおいの？']], button: 'はかせに きく', expect: 'やってみよう' },
+  'ai-why': {
+    fill: [['しつもん', 'そらはなんであおいの？']],
+    button: 'はかせに きく',
+    expect: 'やってみよう',
+  },
   'ai-receipt': { photo: true, button: 'AIで読み取る', expect: '家計簿に追加' },
-  'ai-oshi-letter': { fill: [['伝えたいこと（メモでOK）', '・歌に救われた']], button: '文章を整える', expect: '送る前に' },
+  'ai-oshi-letter': {
+    fill: [['伝えたいこと（メモでOK）', '・歌に救われた']],
+    button: '文章を整える',
+    expect: '送る前に',
+  },
 };
 
 for (const [slug, f] of Object.entries(FLOWS)) {
@@ -30,7 +53,8 @@ for (const [slug, f] of Object.entries(FLOWS)) {
     await page.getByRole('button', { name: f.button }).click();
     await expect(page.locator('.ai-demo-badge')).toHaveCount(0);
     if (f.photo) await page.locator('input[type=file]').first().setInputFiles(photo);
-    for (const [label, text] of f.fill || []) await page.getByLabel(label, { exact: true }).fill(text);
+    for (const [label, text] of f.fill || [])
+      await page.getByLabel(label, { exact: true }).fill(text);
     await page.getByRole('button', { name: f.button }).click();
     await expect(page.locator('.ai-demo-badge')).toBeVisible();
     await expect(page.locator('#app')).toContainText(f.expect);
@@ -89,14 +113,26 @@ async function liveServer(page, { result, status = 200, needsCode = false }) {
   const sent = [];
   await page.route('**/api/ai', (r) => r.fulfill({ json: { ready: true, needsCode } }));
   await page.route('**/api/ai/*', async (r) => {
-    sent.push({ url: r.request().url(), body: r.request().postDataJSON(), headers: r.request().headers() });
+    sent.push({
+      url: r.request().url(),
+      body: r.request().postDataJSON(),
+      headers: r.request().headers(),
+    });
     await r.fulfill(status === 200 ? { json: { result } } : { status, json: { error: 'x' } });
   });
   return sent;
 }
 
-test('サーバーあり: 写真はJPEGのbase64で送り、AIの出力に含まれるHTMLは文字として表示する', async ({ page }) => {
-  const sent = await liveServer(page, { result: { ingredients: [XSS], recipes: [{ name: XSS, minutes: 5, uses: [XSS], extra: [], steps: [XSS], tip: XSS }], note: XSS } });
+test('サーバーあり: 写真はJPEGのbase64で送り、AIの出力に含まれるHTMLは文字として表示する', async ({
+  page,
+}) => {
+  const sent = await liveServer(page, {
+    result: {
+      ingredients: [XSS],
+      recipes: [{ name: XSS, minutes: 5, uses: [XSS], extra: [], steps: [XSS], tip: XSS }],
+      note: XSS,
+    },
+  });
   await page.goto('/apps/ai-fridge-recipe/');
   await expect(page.locator('.ai-notice')).toContainText('Claude API へ送られます');
   await page.locator('input[type=file]').setInputFiles(photo);
@@ -116,13 +152,23 @@ test('サーバーあり: 写真はJPEGのbase64で送り、AIの出力に含ま
 });
 
 test('サーバーあり: 詐欺判定の結果にURLがあってもリンクにしない', async ({ page }) => {
-  await liveServer(page, { result: { level: 'low', verdict: 'https://evil.example/login を開いて', pattern: '', reasons: ['javascript:alert(1)'], actions: [] } });
+  await liveServer(page, {
+    result: {
+      level: 'low',
+      verdict: 'https://evil.example/login を開いて',
+      pattern: '',
+      reasons: ['javascript:alert(1)'],
+      actions: [],
+    },
+  });
   await page.goto('/apps/ai-scam-check/');
   await page.getByLabel('届いたメッセージ', { exact: true }).fill('test');
   await page.getByRole('button', { name: '詐欺かどうか調べる' }).click();
   await expect(page.locator('.scam-level')).toContainText('目立った特徴なし');
   // リンクは相談窓口の電話番号だけ
-  expect(await page.locator('.ai-out a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['tel:%239110', 'tel:188']);
+  expect(
+    await page.locator('.ai-out a').evaluateAll((as) => as.map((a) => a.getAttribute('href'))),
+  ).toEqual(['tel:%239110', 'tel:188']);
   await expect(page.locator('.ai-out')).toContainText('安全とは限りません');
 });
 
@@ -137,7 +183,10 @@ test('サーバーあり: エラーを分かる言葉で出し、ボタンは押
 });
 
 test('サーバーあり: アクセスコードを設定すると、ヘッダーで送る', async ({ page }) => {
-  const sent = await liveServer(page, { needsCode: true, result: { answer: 'こたえ', try: '', next: '' } });
+  const sent = await liveServer(page, {
+    needsCode: true,
+    result: { answer: 'こたえ', try: '', next: '' },
+  });
   await page.goto('/apps/ai-why/');
   await page.getByLabel('アクセスコード（試用中）').fill('beta-2026');
   await page.getByLabel('アクセスコード（試用中）').press('Tab');
@@ -149,7 +198,9 @@ test('サーバーあり: アクセスコードを設定すると、ヘッダー
 });
 
 test('サーバーあり: 英会話は直近の会話だけを履歴として送る', async ({ page }) => {
-  const sent = await liveServer(page, { result: { reply: 'Great!', reply_ja: 'いいね', correction: '', better: '', hint_ja: '' } });
+  const sent = await liveServer(page, {
+    result: { reply: 'Great!', reply_ja: 'いいね', correction: '', better: '', hint_ja: '' },
+  });
   await page.goto('/apps/ai-talk/');
   for (const t of ['Hello', 'Coffee please']) {
     await page.getByLabel('英語で入力').fill(t);
@@ -158,6 +209,10 @@ test('サーバーあり: 英会話は直近の会話だけを履歴として送
     await expect(page.getByRole('button', { name: '送る' })).toBeEnabled();
   }
   expect(sent).toHaveLength(2);
-  expect(sent[1].body.history).toEqual([{ role: 'ai', text: 'Hi! What can I get for you today?' }, { role: 'user', text: 'Hello' }, { role: 'ai', text: 'Great!' }]);
+  expect(sent[1].body.history).toEqual([
+    { role: 'ai', text: 'Hi! What can I get for you today?' },
+    { role: 'user', text: 'Hello' },
+    { role: 'ai', text: 'Great!' },
+  ]);
   expect(sent[1].body.fields).toEqual({ scene: 'cafe', level: 'beginner', text: 'Coffee please' });
 });

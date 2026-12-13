@@ -1,1 +1,6 @@
-.seismo { width: 100%; height: 160px; background: var(--surface-2); border-radius: 10px; }
+.seismo {
+  width: 100%;
+  height: 160px;
+  background: var(--surface-2);
+  border-radius: 10px;
+}

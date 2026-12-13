@@ -5,7 +5,8 @@
 // - 古い日付の行はときどき消す（回数を数えるのに必要なのは今日の分だけ）
 
 /** 日本時間の今日（YYYY-MM-DD） */
-export const todayJst = (now = Date.now()) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+export const todayJst = (now = Date.now()) =>
+  new Date(now + 9 * 3600000).toISOString().slice(0, 10);
 
 export async function sha256hex(s) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -20,7 +21,8 @@ export function ipv6Prefix64(ip) {
   const halves = s.split('::');
   if (halves.length > 2) return null;
   const part = (x) => (x ? x.split(':') : []);
-  const head = part(halves[0]); const tail = halves.length === 2 ? part(halves[1]) : [];
+  const head = part(halves[0]);
+  const tail = halves.length === 2 ? part(halves[1]) : [];
   // 末尾が IPv4 の書き方（64:ff9b::192.0.2.1 など）なら 2 グループ分。先頭 64 ビットには関係しない
   const last = tail.length ? tail : head;
   if (last.length && last.at(-1).includes('.')) last.splice(-1, 1, '0', '0');
@@ -28,7 +30,10 @@ export function ipv6Prefix64(ip) {
   if (halves.length === 1 ? missing !== 0 : missing < 1) return null;
   const groups = [...head, ...Array(halves.length === 2 ? missing : 0).fill('0'), ...tail];
   if (groups.length !== 8 || !groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return null;
-  return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':')}::/64`;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => parseInt(g, 16).toString(16))
+    .join(':')}::/64`;
 }
 
 /** 回数を数える単位。Cloudflare が付ける CF-Connecting-IP だけを使う（X-Forwarded-For は利用者が自由に書けるので使わない） */
@@ -39,18 +44,28 @@ export function clientKey(request) {
 }
 
 /** IP などをそのまま保存しないためのハッシュ（塩・日付・用途を混ぜる） */
-export const counterKey = (env, day, scope, key) => sha256hex(`${env.AI_SALT || 'happy-ideas'}:${day}:${scope ? `${scope}:` : ''}${key}`);
+export const counterKey = (env, day, scope, key) =>
+  sha256hex(`${env.AI_SALT || 'happy-ideas'}:${day}:${scope ? `${scope}:` : ''}${key}`);
 
 const SQL = {
-  ai_usage: ['INSERT INTO ai_usage (k, day, n) VALUES (?, ?, 1) ON CONFLICT(k, day) DO UPDATE SET n = n + 1 RETURNING n', 'DELETE FROM ai_usage WHERE day < ?'],
-  rate_limits: ['INSERT INTO rate_limits (k, day, n) VALUES (?, ?, 1) ON CONFLICT(k, day) DO UPDATE SET n = n + 1 RETURNING n', 'DELETE FROM rate_limits WHERE day < ?'],
+  ai_usage: [
+    'INSERT INTO ai_usage (k, day, n) VALUES (?, ?, 1) ON CONFLICT(k, day) DO UPDATE SET n = n + 1 RETURNING n',
+    'DELETE FROM ai_usage WHERE day < ?',
+  ],
+  rate_limits: [
+    'INSERT INTO rate_limits (k, day, n) VALUES (?, ?, 1) ON CONFLICT(k, day) DO UPDATE SET n = n + 1 RETURNING n',
+    'DELETE FROM rate_limits WHERE day < ?',
+  ],
 };
 
 /** 今日の回数を1つ増やし、増やした後の回数を返す（table は ai_usage か rate_limits） */
 export async function bump(env, table, key, day) {
   const [inc, cleanup] = SQL[table];
   const { n } = await env.DB.prepare(inc).bind(key, day).first();
-  if (Math.random() < 0.01) await env.DB.prepare(cleanup).bind(new Date(Date.parse(day) - 2 * 86400000).toISOString().slice(0, 10)).run();
+  if (Math.random() < 0.01)
+    await env.DB.prepare(cleanup)
+      .bind(new Date(Date.parse(day) - 2 * 86400000).toISOString().slice(0, 10))
+      .run();
   return n;
 }
 
@@ -61,8 +76,13 @@ export async function bump(env, table, key, day) {
 export async function overRateLimit(env, request, scope, limit, now = Date.now()) {
   try {
     const day = todayJst(now);
-    return (await bump(env, 'rate_limits', await counterKey(env, day, scope, clientKey(request)), day)) > limit;
-  } catch { return false; }
+    return (
+      (await bump(env, 'rate_limits', await counterKey(env, day, scope, clientKey(request)), day)) >
+      limit
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** 乱用対策の上限値（同じ回線から1日に） */

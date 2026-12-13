@@ -20,20 +20,43 @@ for (const slug of BUILT) {
     const errors = await openApp(page, slug);
     await page.waitForTimeout(300);
     // スマホ幅で横スクロールが出ない
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
     expect(overflow, '横スクロールが発生している').toBeLessThanOrEqual(1);
     // ラベルのない入力欄がない
-    const unlabeled = await page.evaluate(() => [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea')]
-      .filter((el) => !(el.labels?.length) && !el.getAttribute('aria-label') && !el.getAttribute('aria-labelledby'))
-      .map((el) => el.outerHTML.slice(0, 80)));
+    const unlabeled = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          'input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea',
+        ),
+      ]
+        .filter(
+          (el) =>
+            !el.labels?.length &&
+            !el.getAttribute('aria-label') &&
+            !el.getAttribute('aria-labelledby'),
+        )
+        .map((el) => el.outerHTML.slice(0, 80)),
+    );
     expect(unlabeled, 'ラベルのない入力欄').toEqual([]);
     // 名前のないボタンがない
-    const nameless = await page.evaluate(() => [...document.querySelectorAll('button')].filter((b) => !b.textContent.trim() && !b.getAttribute('aria-label')).length);
+    const nameless = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('button')].filter(
+          (b) => !b.textContent.trim() && !b.getAttribute('aria-label'),
+        ).length,
+    );
     expect(nameless, '名前のないボタン').toBe(0);
     // null / undefined / NaN がそのまま表示されていない
     const text = await page.locator('body').innerText();
-    expect(text, '表示に null/undefined/NaN が混ざっている').not.toMatch(/(^|[^a-zA-Z])(null|undefined|NaN)([^a-zA-Z]|$)/);
-    expect(text, '表示に [object ...] が混ざっている（配列や要素を文字にしてしまった）').not.toContain('[object ');
+    expect(text, '表示に null/undefined/NaN が混ざっている').not.toMatch(
+      /(^|[^a-zA-Z])(null|undefined|NaN)([^a-zA-Z]|$)/,
+    );
+    expect(
+      text,
+      '表示に [object ...] が混ざっている（配列や要素を文字にしてしまった）',
+    ).not.toContain('[object ');
     expect(errors).toEqual([]);
   });
 }

@@ -70,7 +70,8 @@ test('推し活ノート: 記録すると年間合計が出る', async ({ page }
 test('推しカウントダウン: 予定を入れると日数が出る', async ({ page }) => {
   await openApp(page, 'oshi-countdown');
   await page.getByLabel('なに').fill('ドーム公演');
-  const d = new Date(); d.setDate(d.getDate() + 10);
+  const d = new Date();
+  d.setDate(d.getDate() + 10);
   await page.getByLabel('いつ').fill(d.toISOString().slice(0, 10));
   await page.getByRole('button', { name: '追加' }).click();
   await expect(page.locator('.countdown-hero .big-number')).toHaveText(/^(9|10|11)$/);
@@ -115,7 +116,10 @@ test('お題カード: めくるとお題が出る', async ({ page }) => {
 test('ありがとうカード: 送ると画像を保存', async ({ page }) => {
   await openApp(page, 'thanks-card');
   await page.getByLabel('メッセージ').fill('助かりました');
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '💌 送る / 保存' }).click()]);
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '💌 送る / 保存' }).click(),
+  ]);
   expect(dl.suggestedFilename()).toBe('thanks.png');
 });
 
@@ -156,7 +160,10 @@ test('緊急連絡カード: 入力内容がカードに出る', async ({ page }
   await page.getByLabel('緊急連絡先1（名前・続柄・電話）').fill('山田太郎 夫 090-1234-5678');
   await page.getByRole('button', { name: '🆘 カードを表示' }).click();
   await expect(page.locator('.ec-view')).toContainText('山田花子');
-  await expect(page.getByRole('link', { name: '📞 電話' })).toHaveAttribute('href', 'tel:09012345678');
+  await expect(page.getByRole('link', { name: '📞 電話' })).toHaveAttribute(
+    'href',
+    'tel:09012345678',
+  );
 });
 
 test('夜道おまもり: 偽の着信画面', async ({ page }) => {
@@ -205,7 +212,7 @@ test('タイピング: 正しく打つと進む', async ({ page }) => {
   await openApp(page, 'typing');
   const kana = await page.locator('.type-kana').textContent();
   const first = kana[0];
-  const map = { 'き': 'k', 'ち': 'c', 'あ': 'a', 'お': 'o', 'れ': 'r', 'し': 's', 'え': 'e', 'ゆ': 'y' };
+  const map = { き: 'k', ち: 'c', あ: 'a', お: 'o', れ: 'r', し: 's', え: 'e', ゆ: 'y' };
   await page.keyboard.press(map[first] || 'a');
   await expect(page.locator('.type-roma .done')).not.toHaveText('');
 });
@@ -278,15 +285,22 @@ test('おてつだいポイント: 貯めて交換', async ({ page }) => {
 
 test('成長きろく: 2回記録するとのびが出る', async ({ page }) => {
   await openApp(page, 'growth-chart');
-  await page.getByLabel('日付').fill('2025-10-01'); await page.getByLabel('身長', { exact: true }).fill('100'); await page.getByRole('button', { name: '記録', exact: true }).click();
-  await page.getByLabel('日付').fill('2026-10-01'); await page.getByLabel('身長', { exact: true }).fill('106.5'); await page.getByRole('button', { name: '記録', exact: true }).click();
+  await page.getByLabel('日付').fill('2025-10-01');
+  await page.getByLabel('身長', { exact: true }).fill('100');
+  await page.getByRole('button', { name: '記録', exact: true }).click();
+  await page.getByLabel('日付').fill('2026-10-01');
+  await page.getByLabel('身長', { exact: true }).fill('106.5');
+  await page.getByRole('button', { name: '記録', exact: true }).click();
   await expect(page.getByText('+6.5cm')).toBeVisible();
 });
 
 test('介護ノート: 記録がまとめに反映', async ({ page }) => {
   await openApp(page, 'care-log');
   await page.getByLabel('体温（℃）').fill('37.2');
-  await page.locator('form', { has: page.getByLabel('体温（℃）') }).getByRole('button').click();
+  await page
+    .locator('form', { has: page.getByLabel('体温（℃）') })
+    .getByRole('button')
+    .click();
   await page.getByRole('button', { name: '💧 排尿' }).click();
   await expect(page.locator('.care-sum')).toContainText('体温: 平均 37.2℃');
   await expect(page.locator('.care-sum')).toContainText('排尿 1回');
@@ -296,7 +310,8 @@ test('ポイント期限帳: 失効が近いと警告', async ({ page }) => {
   await openApp(page, 'point-expiry');
   await page.getByLabel('名前').fill('Aポイント');
   await page.getByLabel('残高').fill('1200');
-  const d = new Date(); d.setDate(d.getDate() + 5);
+  const d = new Date();
+  d.setDate(d.getDate() + 5);
   await page.getByLabel('失効日').fill(d.toISOString().slice(0, 10));
   await page.getByRole('button', { name: '登録' }).click();
   await expect(page.locator('.pill.danger')).toBeVisible();

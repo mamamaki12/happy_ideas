@@ -2,12 +2,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nextRenewal } from '../../apps/sub-audit/logic.js';
-import { isCollectionDay, nextCollection, nthOfMonth, describe as describeRule } from '../../apps/trash-day/logic.js';
+import {
+  isCollectionDay,
+  nextCollection,
+  nthOfMonth,
+  describe as describeRule,
+} from '../../apps/trash-day/logic.js';
 import { splitBill } from '../../apps/split-bill/logic.js';
 import { unitPrice, compare } from '../../apps/unit-price/logic.js';
 import { probAtLeastOne, pullsFor, expectedPulls } from '../../apps/gacha-calc/logic.js';
 
-const D = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const D = (s) => {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
 
 test('sub-audit: 月額の次回更新日', () => {
   assert.equal(nextRenewal('2026-01-15', 'month', D('2026-10-05')), '2026-10-15');
@@ -42,14 +50,35 @@ test('trash-day: 毎週', () => {
 });
 
 test('split-bill: 均等割り・端数は切り上げ', () => {
-  const r = splitBill(10000, [{ name: 'a', weight: 1 }, { name: 'b', weight: 1 }, { name: 'c', weight: 1 }], 100);
-  assert.deepEqual(r.shares.map((s) => s.amount), [3400, 3400, 3400]);
+  const r = splitBill(
+    10000,
+    [
+      { name: 'a', weight: 1 },
+      { name: 'b', weight: 1 },
+      { name: 'c', weight: 1 },
+    ],
+    100,
+  );
+  assert.deepEqual(
+    r.shares.map((s) => s.amount),
+    [3400, 3400, 3400],
+  );
   assert.equal(r.surplus, 200);
   assert.ok(r.collected >= 10000);
 });
 test('split-bill: 傾斜と不正入力', () => {
-  const r = splitBill(9000, [{ name: 'a', weight: 2 }, { name: 'b', weight: 1 }], 1);
-  assert.deepEqual(r.shares.map((s) => s.amount), [6000, 3000]);
+  const r = splitBill(
+    9000,
+    [
+      { name: 'a', weight: 2 },
+      { name: 'b', weight: 1 },
+    ],
+    1,
+  );
+  assert.deepEqual(
+    r.shares.map((s) => s.amount),
+    [6000, 3000],
+  );
   assert.equal(splitBill(0, [{ name: 'a', weight: 1 }]).collected, 0);
   assert.equal(splitBill(1000, [{ name: 'a', weight: 0 }]).collected, 0);
   assert.equal(splitBill(NaN, [{ name: 'a', weight: 1 }]).collected, 0);
@@ -58,7 +87,10 @@ test('split-bill: 傾斜と不正入力', () => {
 test('unit-price: 単価比較', () => {
   assert.equal(unitPrice({ price: 300, count: 3, amount: 1 }), 100);
   assert.equal(unitPrice({ price: 0, count: 3 }), null);
-  const r = compare([{ price: 398, count: 3, amount: 1 }, { price: 598, count: 5, amount: 1 }]);
+  const r = compare([
+    { price: 398, count: 3, amount: 1 },
+    { price: 598, count: 5, amount: 1 },
+  ]);
   assert.equal(r.best, 1);
   assert.ok(r.diffs[0] > 10 && r.diffs[0] < 11);
   assert.equal(compare([{ price: 0 }, { price: 0 }]).best, -1);

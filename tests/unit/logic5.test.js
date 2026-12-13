@@ -16,13 +16,19 @@ import { wrapLines } from '../../shared/canvas-text.js';
 
 /** ローマ字列を打ち込んで、全部受理されるか */
 function typeAll(kana, romaji) {
-  const cs = chunks(kana); let st = { ci: 0, buf: '' }; let pending = '';
+  const cs = chunks(kana);
+  let st = { ci: 0, buf: '' };
+  let pending = '';
   for (const k of romaji) {
-    if (pending === 'n' && k === 'n') { pending = ''; continue; }
+    if (pending === 'n' && k === 'n') {
+      pending = '';
+      continue;
+    }
     pending = '';
     const ns = typeKey(cs, st, k);
     if (!ns) return false;
-    st = { ci: ns.ci, buf: ns.buf }; pending = ns.pending || '';
+    st = { ci: ns.ci, buf: ns.buf };
+    pending = ns.pending || '';
   }
   return st.ci === cs.length;
 }
@@ -44,20 +50,36 @@ test('typing: 複数のローマ字表記を受け付ける', () => {
 
 test('flashcards: 間隔反復', () => {
   const now = 0;
-  let c = schedule({}, 2, now); assert.equal(c.interval, 1);
-  c = schedule(c, 2, now); assert.equal(c.interval, 3);
-  c = schedule(c, 2, now); assert.ok(c.interval >= 7);
-  const forgot = schedule(c, 0, now); assert.equal(forgot.reps, 0); assert.equal(forgot.due, 60000);
+  let c = schedule({}, 2, now);
+  assert.equal(c.interval, 1);
+  c = schedule(c, 2, now);
+  assert.equal(c.interval, 3);
+  c = schedule(c, 2, now);
+  assert.ok(c.interval >= 7);
+  const forgot = schedule(c, 0, now);
+  assert.equal(forgot.reps, 0);
+  assert.equal(forgot.due, 60000);
   assert.ok(schedule({}, 1).ease < 2.5);
 });
 test('flashcards: CSV（クォート・タブ・改行）', () => {
-  assert.deepEqual(parseCsv('a,b\n"c,1","d ""q"""\r\nx\tY\n\nonly-one'), [{ front: 'a', back: 'b' }, { front: 'c,1', back: 'd "q"' }, { front: 'x', back: 'Y' }]);
+  assert.deepEqual(parseCsv('a,b\n"c,1","d ""q"""\r\nx\tY\n\nonly-one'), [
+    { front: 'a', back: 'b' },
+    { front: 'c,1', back: 'd "q"' },
+    { front: 'x', back: 'Y' },
+  ]);
 });
 
 test('habit: 週n回の連続週数', () => {
   const today = new Date(2026, 9, 7); // 水曜
   assert.equal(weekStart(today), '2026-10-05');
-  const dates = ['2026-10-05', '2026-10-06', '2026-09-29', '2026-09-30', '2026-09-22', '2026-09-23'];
+  const dates = [
+    '2026-10-05',
+    '2026-10-06',
+    '2026-09-29',
+    '2026-09-30',
+    '2026-09-22',
+    '2026-09-23',
+  ];
   assert.equal(thisWeekCount(dates, today), 2);
   assert.equal(weekStreak(dates, 2, today), 3);
   assert.equal(weekStreak(dates, 3, today), 0);
@@ -74,7 +96,9 @@ test('packing: 条件で持ち物が変わる', () => {
 });
 
 test('bousai: 備蓄量', () => {
-  const r = Object.fromEntries(requiredStock({ adults: 2, kids: 1, days: 3 }).map((x) => [x.key, x.need]));
+  const r = Object.fromEntries(
+    requiredStock({ adults: 2, kids: 1, days: 3 }).map((x) => [x.key, x.need]),
+  );
   assert.equal(r.water, 27);
   assert.equal(r.food, 27);
   assert.ok('kids' in r);
@@ -83,7 +107,10 @@ test('bousai: 備蓄量', () => {
 
 test('birthday: 次の誕生日と年齢', () => {
   const t = new Date(2026, 9, 5);
-  assert.deepEqual([nextBirthday('10-05', 1990, t).days, nextBirthday('10-05', 1990, t).age], [0, 36]);
+  assert.deepEqual(
+    [nextBirthday('10-05', 1990, t).days, nextBirthday('10-05', 1990, t).age],
+    [0, 36],
+  );
   assert.equal(nextBirthday('10-04', null, t).days, 364);
   assert.equal(nextBirthday('02-29', 2000, t).date.getDate(), 28); // 2027年は平年
 });
@@ -96,27 +123,44 @@ test('checkin: 連続日数', () => {
 
 test('setlist: 採点', () => {
   const r = scoreSetlist(['A', 'B', 'C', 'D'], ['A', 'C', 'B', 'E', 'D']);
-  assert.equal(r.hits, 4); assert.equal(r.exact, 1); assert.equal(r.opener, true); assert.equal(r.closer, true);
+  assert.equal(r.hits, 4);
+  assert.equal(r.exact, 1);
+  assert.equal(r.opener, true);
+  assert.equal(r.closer, true);
   assert.equal(r.score, 4 * 10 + 5 + 20 + 20);
   assert.equal(scoreSetlist(['ａ'], ['A']).hits, 1); // 全角半角・大小文字の違いは無視
 });
 
 test('rhythm-tap: ずれの分析', () => {
   const r = analyzeTaps([1010, 1510, 2010], 1000, 500);
-  assert.deepEqual(r.offsets, [10, 10, 10]); assert.equal(r.grade, 'S'); assert.equal(Math.round(r.sd), 0);
+  assert.deepEqual(r.offsets, [10, 10, 10]);
+  assert.equal(r.grade, 'S');
+  assert.equal(Math.round(r.sd), 0);
   assert.equal(analyzeTaps([], 0, 500).grade, '-');
   assert.ok(analyzeTaps([1100, 1600], 1000, 500).mean > 0); // 遅れ
 });
 
 test('med-reminder: 服薬状態', () => {
   const now = new Date(2026, 9, 5, 9, 30);
-  assert.deepEqual(doseStatus(['08:00', '09:00', '12:00', '07:00'], ['07:00'], now).map((d) => d.state), ['missed', 'due', 'upcoming', 'taken']);
+  assert.deepEqual(
+    doseStatus(['08:00', '09:00', '12:00', '07:00'], ['07:00'], now).map((d) => d.state),
+    ['missed', 'due', 'upcoming', 'taken'],
+  );
 });
 
 test('trip-budget: 予算のペース', () => {
-  const st = budgetStatus({ total: 30000, start: '2026-10-05', end: '2026-10-07', spent: [12000], today: '2026-10-05' });
-  assert.equal(st.days, 3); assert.equal(st.elapsed, 1); assert.equal(st.left, 18000);
-  assert.ok(st.pace > 1); assert.equal(Math.round(st.perDay), 6000);
+  const st = budgetStatus({
+    total: 30000,
+    start: '2026-10-05',
+    end: '2026-10-07',
+    spent: [12000],
+    today: '2026-10-05',
+  });
+  assert.equal(st.days, 3);
+  assert.equal(st.elapsed, 1);
+  assert.equal(st.left, 18000);
+  assert.ok(st.pace > 1);
+  assert.equal(Math.round(st.perDay), 6000);
 });
 
 test('sos-light: モールスの並び', () => {

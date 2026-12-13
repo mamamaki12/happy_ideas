@@ -95,7 +95,10 @@ test('select の初期値（保存した設定）が反映される', async ({ p
 });
 
 test.describe('iPhone の Safari', () => {
-  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+  });
   test('推し活手帳: ホーム画面に追加の案内が出て、閉じると二度と出ない', async ({ page }) => {
     await page.goto('/products/oshi-techo/');
     await expect(page.getByText('推し活手帳をホーム画面に追加')).toBeVisible();
@@ -119,7 +122,10 @@ test('ギャラリー: ひらがな・半角カナでも探せて、製品版も
   }
   await page.getByLabel('キーワードで探す').fill('すたんぷらりー');
   const products = page.getByRole('region', { name: '製品版・新作アプリ（検索結果）' });
-  await expect(products.getByRole('link', { name: /ラリーメーカー/ })).toHaveAttribute('href', 'products/rally/');
+  await expect(products.getByRole('link', { name: /ラリーメーカー/ })).toHaveAttribute(
+    'href',
+    'products/rally/',
+  );
   await page.getByLabel('キーワードで探す').fill('家事');
   await expect(products.getByRole('link', { name: /そろそろ家事/ })).toBeVisible();
   await page.getByLabel('キーワードで探す').fill('');
@@ -130,7 +136,10 @@ test('ギャラリー: 前回の絞り込みが残っていたら、そうと分
   await page.goto('/index.html');
   const all = await page.locator('.idea').count();
   await expect(page.getByRole('button', { name: '絞り込みを解除' })).toBeHidden();
-  await page.evaluate(() => { localStorage.setItem('happy:gallery:grade', JSON.stringify('C')); localStorage.setItem('happy:gallery:builtOnly', 'true'); });
+  await page.evaluate(() => {
+    localStorage.setItem('happy:gallery:grade', JSON.stringify('C'));
+    localStorage.setItem('happy:gallery:builtOnly', 'true');
+  });
   await page.reload();
   await expect(page.locator('#count')).toContainText('絞り込み中');
   await expect(page.locator('.more-filters')).toHaveAttribute('open', '');

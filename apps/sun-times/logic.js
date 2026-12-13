@@ -12,7 +12,9 @@ export function sunTimes(date, lat, lon, altitude = -0.833) {
   const L = (M + C + 180 + 102.9372) % 360;
   const Jt = 2451545 + Js + 0.0053 * Math.sin(rad(M)) - 0.0069 * Math.sin(rad(2 * L));
   const dec = Math.asin(Math.sin(rad(L)) * Math.sin(rad(23.4397)));
-  const cosH = (Math.sin(rad(altitude)) - Math.sin(rad(lat)) * Math.sin(dec)) / (Math.cos(rad(lat)) * Math.cos(dec));
+  const cosH =
+    (Math.sin(rad(altitude)) - Math.sin(rad(lat)) * Math.sin(dec)) /
+    (Math.cos(rad(lat)) * Math.cos(dec));
   if (cosH < -1 || cosH > 1) return null;
   const H = deg(Math.acos(cosH));
   const toDate = (J) => new Date((J - 2440587.5) * 86400000);
@@ -24,5 +26,14 @@ export function dayInfo(date, lat, lon) {
   const golden = sunTimes(date, lat, lon, 6);
   const blue = sunTimes(date, lat, lon, -4);
   const civil = sunTimes(date, lat, lon, -6);
-  return { sunrise: sun?.[0], sunset: sun?.[1], goldenMorningEnd: golden?.[0], goldenEveningStart: golden?.[1], blueMorningStart: civil?.[0], blueMorningEnd: blue?.[0], blueEveningStart: blue?.[1], blueEveningEnd: civil?.[1] };
+  return {
+    sunrise: sun?.[0],
+    sunset: sun?.[1],
+    goldenMorningEnd: golden?.[0],
+    goldenEveningStart: golden?.[1],
+    blueMorningStart: civil?.[0],
+    blueMorningEnd: blue?.[0],
+    blueEveningStart: blue?.[1],
+    blueEveningEnd: civil?.[1],
+  };
 }

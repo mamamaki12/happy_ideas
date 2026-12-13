@@ -6,8 +6,14 @@ export function wrapLines(ctx, text, maxWidth) {
     for (const ch of [...para]) {
       if (ctx.measureText(line + ch).width > maxWidth && line) {
         // 句読点は行頭に来ないよう前の行に付ける
-        if ('、。，．）」』！？'.includes(ch)) { line += ch; lines.push(line); line = ''; continue; }
-        lines.push(line); line = ch;
+        if ('、。，．）」』！？'.includes(ch)) {
+          line += ch;
+          lines.push(line);
+          line = '';
+          continue;
+        }
+        lines.push(line);
+        line = ch;
       } else line += ch;
     }
     lines.push(line);

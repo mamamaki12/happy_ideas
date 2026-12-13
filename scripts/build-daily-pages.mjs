@@ -3,8 +3,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CONFIGS } from '../products/daily-kit/config.js';
 for (const c of Object.values(CONFIGS)) {
- const dir=new URL(`../products/${c.slug}/`,import.meta.url);mkdirSync(dir,{recursive:true});
- const html=`<!doctype html>
+  const dir = new URL(`../products/${c.slug}/`, import.meta.url);
+  mkdirSync(dir, { recursive: true });
+  const html = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#27686c"><meta name="description" content="${c.lead}">
@@ -18,6 +19,6 @@ for (const c of Object.values(CONFIGS)) {
 <dialog id="editor"><form id="form"><div class="bar"><h2 id="editor-title">記録を追加</h2><button id="close" type="button" aria-label="閉じる">✕</button></div><div id="fields"></div><div id="photo-area" hidden><label>写真（任意・10MBまで）<input id="photo" type="file" accept="image/*"></label><p id="photo-message"></p><button id="remove-photo" type="button">写真を外す</button></div><p id="form-error" role="alert"></p><button id="save" type="submit" class="primary">保存する</button></form></dialog>
 </body></html>
 `;
- writeFileSync(fileURLToPath(new URL('index.html',dir)),html);
+  writeFileSync(fileURLToPath(new URL('index.html', dir)), html);
 }
 console.log(`Generated ${Object.keys(CONFIGS).length} daily product pages.`);

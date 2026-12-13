@@ -8,13 +8,24 @@ function waitIce(pc, ms = 4000) {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise((res) => {
     const t = setTimeout(res, ms);
-    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+    pc.addEventListener('icegatheringstatechange', () => {
+      if (pc.iceGatheringState === 'complete') {
+        clearTimeout(t);
+        res();
+      }
+    });
   });
 }
 const pack = (desc) => encodeData({ t: desc.type, s: desc.sdp });
 const unpack = (code) => {
-  const d = decodeData(String(code).trim().replace(/^.*#c=/, ''), 60000);
-  if (!d || (d.t !== 'offer' && d.t !== 'answer') || typeof d.s !== 'string') throw new Error('接続コードが正しくありません');
+  const d = decodeData(
+    String(code)
+      .trim()
+      .replace(/^.*#c=/, ''),
+    60000,
+  );
+  if (!d || (d.t !== 'offer' && d.t !== 'answer') || typeof d.s !== 'string')
+    throw new Error('接続コードが正しくありません');
   return { type: d.t, sdp: d.s };
 };
 
@@ -27,19 +38,49 @@ export function createPeer({ stream, onTrack, onMessage, onState, iceServers = I
   stream?.getTracks().forEach((t) => pc.addTrack(t, stream));
   pc.ontrack = (e) => onTrack?.(e.streams[0]);
   pc.onconnectionstatechange = () => onState?.(pc.connectionState);
-  const bind = (ch) => { channel = ch; ch.binaryType = 'arraybuffer'; ch.onmessage = (e) => onMessage?.(e.data); ch.onopen = () => onState?.('channel-open'); };
+  const bind = (ch) => {
+    channel = ch;
+    ch.binaryType = 'arraybuffer';
+    ch.onmessage = (e) => onMessage?.(e.data);
+    ch.onopen = () => onState?.('channel-open');
+  };
   pc.ondatachannel = (e) => bind(e.channel);
   return {
     pc,
     /** 招待する側: 招待コードを作る */
-    async invite() { bind(pc.createDataChannel('data')); await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc); return pack(pc.localDescription); },
+    async invite() {
+      bind(pc.createDataChannel('data'));
+      await pc.setLocalDescription(await pc.createOffer());
+      await waitIce(pc);
+      return pack(pc.localDescription);
+    },
     /** 招待された側: 招待コードから返事コードを作る */
-    async accept(code) { await pc.setRemoteDescription(unpack(code)); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc); return pack(pc.localDescription); },
+    async accept(code) {
+      await pc.setRemoteDescription(unpack(code));
+      await pc.setLocalDescription(await pc.createAnswer());
+      await waitIce(pc);
+      return pack(pc.localDescription);
+    },
     /** 招待した側: 返事コードを受け取って接続 */
-    async finish(code) { const d = unpack(code); if (d.type !== 'answer') throw new Error('返事のコードを貼ってください'); await pc.setRemoteDescription(d); },
-    send(data) { if (channel?.readyState === 'open') { channel.send(data); return true; } return false; },
-    get channel() { return channel; },
-    close() { channel?.close(); pc.close(); },
+    async finish(code) {
+      const d = unpack(code);
+      if (d.type !== 'answer') throw new Error('返事のコードを貼ってください');
+      await pc.setRemoteDescription(d);
+    },
+    send(data) {
+      if (channel?.readyState === 'open') {
+        channel.send(data);
+        return true;
+      }
+      return false;
+    },
+    get channel() {
+      return channel;
+    },
+    close() {
+      channel?.close();
+      pc.close();
+    },
   };
 }
 

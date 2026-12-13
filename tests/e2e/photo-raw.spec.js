@@ -5,9 +5,18 @@ import { makeDng, makePreviewRaw, makeContainerRaw, XYZ_TO_SRGB } from '../unit/
 
 test.describe.configure({ timeout: 60000 });
 const URL0 = '/products/photo-editor/';
-const PATCH = [[200, 70, 60], [60, 90, 170], [70, 150, 80], [128, 128, 128]];
+const PATCH = [
+  [200, 70, 60],
+  [60, 90, 170],
+  [70, 150, 80],
+  [128, 128, 128],
+];
 const scene = (w, h) => (x, y) => PATCH[(y < h / 2 ? 0 : 2) + (x < w / 2 ? 0 : 1)];
-const file = (name, bytes, mimeType = 'application/octet-stream') => ({ name, mimeType, buffer: Buffer.from(bytes) });
+const file = (name, bytes, mimeType = 'application/octet-stream') => ({
+  name,
+  mimeType,
+  buffer: Buffer.from(bytes),
+});
 async function opened(page) {
   await expect(page.locator('canvas.view')).toBeVisible({ timeout: 20000 });
   await page.waitForFunction(() => window.__temoto.editor?.L);
@@ -15,14 +24,34 @@ async function opened(page) {
 }
 const close = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
 
-test('DNG（可逆JPEG圧縮・ホワイトバランス・色変換つき）を現像して開き、再読み込みしても開ける', async ({ page }) => {
-  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+test('DNG（可逆JPEG圧縮・ホワイトバランス・色変換つき）を現像して開き、再読み込みしても開ける', async ({
+  page,
+}) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(URL0);
-  const dng = makeDng({ w: 600, h: 400, scene: scene(600, 400), compression: 7, tiles: 128, neutral: [0.5, 1, 0.75], black: 512, white: 16000, colorMatrix: XYZ_TO_SRGB });
+  const dng = makeDng({
+    w: 600,
+    h: 400,
+    scene: scene(600, 400),
+    compression: 7,
+    tiles: 128,
+    neutral: [0.5, 1, 0.75],
+    black: 512,
+    white: 16000,
+    colorMatrix: XYZ_TO_SRGB,
+  });
   await page.locator('#open-file').setInputFiles(file('IMG_0001.DNG', dng, 'image/x-adobe-dng'));
   await opened(page);
   // 4つの色の面が、元の色で表示される（左上=赤、右上=青、左下=緑、右下=灰色）
-  const got = await Promise.all([[0.1, 0.1, 0.4, 0.4], [0.6, 0.1, 0.9, 0.4], [0.1, 0.6, 0.4, 0.9], [0.6, 0.6, 0.9, 0.9]].map((r) => viewMean(page, r)));
+  const got = await Promise.all(
+    [
+      [0.1, 0.1, 0.4, 0.4],
+      [0.6, 0.1, 0.9, 0.4],
+      [0.1, 0.6, 0.4, 0.9],
+      [0.6, 0.6, 0.9, 0.9],
+    ].map((r) => viewMean(page, r)),
+  );
   got.forEach((c, i) => expect(close(c, PATCH[i], 6), `${i}: ${c} vs ${PATCH[i]}`).toBe(true));
   await page.getByRole('tab', { name: '情報' }).click();
   await expect(page.locator('.info')).toContainText('RAW（DNG）');
@@ -30,7 +59,11 @@ test('DNG（可逆JPEG圧縮・ホワイトバランス・色変換つき）を�
   await expect(page.locator('.info')).toContainText('TestCam RAW-1');
   // 編集して、一覧に戻って開き直す（保存した RAW をもう一度現像する）
   await page.getByRole('tab', { name: 'ライト' }).click();
-  await page.getByLabel('露光量', { exact: true }).evaluate((el) => { el.value = 30; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.getByLabel('露光量', { exact: true }).evaluate((el) => {
+    el.value = 30;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   // 保存が終わるまで待ってから再読み込み
   await expect.poll(() => savedExposures(page), { timeout: 15000 }).toContain(30);
   await page.reload();
@@ -48,7 +81,9 @@ test('DNG（可逆JPEG圧縮・ホワイトバランス・色変換つき）を�
 });
 const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
-test('NEF（TIFF型）は中のプレビュー JPEG を使い、向きも反映する・CR3（独自形式）も開ける', async ({ page }) => {
+test('NEF（TIFF型）は中のプレビュー JPEG を使い、向きも反映する・CR3（独自形式）も開ける', async ({
+  page,
+}) => {
   await page.goto(URL0);
   const photo = await makePhoto(page, { w: 900, h: 600 });
   const nef = makePreviewRaw(new Uint8Array(photo.buffer), { orientation: 6 });
@@ -70,7 +105,12 @@ test('NEF（TIFF型）は中のプレビュー JPEG を使い、向きも反映�
 
 test('対応していない・壊れた RAW は、分かる言葉で知らせる', async ({ page }) => {
   await page.goto(URL0);
-  await page.locator('#open-file').setInputFiles(file('broken.CR3', new Uint8Array(5000).map((_, i) => i & 0x7f)));
+  await page.locator('#open-file').setInputFiles(
+    file(
+      'broken.CR3',
+      new Uint8Array(5000).map((_, i) => i & 0x7f),
+    ),
+  );
   await expect(page.locator('.toast').last()).toContainText('このRAWの形式には対応していません');
   await expect(page.locator('.lib-item')).toHaveCount(0);
 });

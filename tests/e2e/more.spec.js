@@ -32,17 +32,24 @@ test('ほしいものリスト: 作って共有 → 受け取り側で贈る', a
   await page.getByLabel('商品ページ').fill('https://example.com/kettle');
   await page.getByRole('button', { name: '追加' }).click();
   await page.getByRole('button', { name: 'リストのURLを共有' }).click();
-  const url = (await page.evaluate(() => navigator.clipboard.readText())).match(/http:\/\/\S+#w=\S+/)[0];
+  const url = (await page.evaluate(() => navigator.clipboard.readText())).match(
+    /http:\/\/\S+#w=\S+/,
+  )[0];
   await gotoFresh(page, url);
   await expect(page.getByRole('heading', { name: '🎁 ゆきさんのほしいもの' })).toBeVisible();
-  await expect(page.getByRole('link', { name: '🔗 商品ページ' })).toHaveAttribute('href', 'https://example.com/kettle');
+  await expect(page.getByRole('link', { name: '🔗 商品ページ' })).toHaveAttribute(
+    'href',
+    'https://example.com/kettle',
+  );
   await page.getByRole('button', { name: 'これを贈る' }).click();
   await expect(page.getByText('贈る予定')).toBeVisible();
 });
 
 test('ほしいものリスト: 細工したURLの javascript: リンクは無効化', async ({ page }) => {
   const { encodeData } = await import('../../shared/urldata.js');
-  await page.goto(`/apps/wishlist/#w=${encodeData({ owner: 'x', items: [{ name: 'evil', url: 'javascript:alert(1)' }] })}`);
+  await page.goto(
+    `/apps/wishlist/#w=${encodeData({ owner: 'x', items: [{ name: 'evil', url: 'javascript:alert(1)' }] })}`,
+  );
   await expect(page.getByText('evil')).toBeVisible();
   await expect(page.getByRole('link', { name: '🔗 商品ページ' })).toHaveCount(0);
 });
@@ -50,14 +57,29 @@ test('ほしいものリスト: 細工したURLの javascript: リンクは無�
 test('家族の防災プラン: 入力するとカードが描かれる', async ({ page }) => {
   await openApp(page, 'family-plan');
   await page.getByLabel('第1集合場所（家の近く）').fill('公園の時計の下');
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '📤 家族に送る / 保存' }).click()]);
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '📤 家族に送る / 保存' }).click(),
+  ]);
   expect(dl.suggestedFilename()).toBe('bousai-plan.png');
 });
 
 test('大雨タイムライン: 予報から雨の始まりを出す', async ({ page }) => {
   await page.route('https://api.open-meteo.com/**', (route) => {
-    const now = new Date(); const time = Array.from({ length: 48 }, (_, i) => { const d = new Date(now.getTime() + i * 3600000); return `${d.toISOString().slice(0, 13)}:00`; });
-    route.fulfill({ json: { hourly: { time, precipitation: time.map((_, i) => (i >= 3 && i <= 5 ? 35 : 0)), precipitation_probability: time.map((_, i) => (i >= 3 && i <= 5 ? 90 : 10)) } } });
+    const now = new Date();
+    const time = Array.from({ length: 48 }, (_, i) => {
+      const d = new Date(now.getTime() + i * 3600000);
+      return `${d.toISOString().slice(0, 13)}:00`;
+    });
+    route.fulfill({
+      json: {
+        hourly: {
+          time,
+          precipitation: time.map((_, i) => (i >= 3 && i <= 5 ? 35 : 0)),
+          precipitation_probability: time.map((_, i) => (i >= 3 && i <= 5 ? 90 : 10)),
+        },
+      },
+    });
   });
   await openApp(page, 'rain-timeline');
   await expect(page.locator('.big-number')).toHaveText(/☔ .*から/);
@@ -67,7 +89,11 @@ test('大雨タイムライン: 予報から雨の始まりを出す', async ({ 
 
 test('ローカル要約: 抽出型で要約できる（通信なし）', async ({ page }) => {
   await openApp(page, 'local-summary');
-  await page.getByLabel('文章').fill('熱中症の対策には水分補給が大切です。特に高齢者は水分補給を意識しましょう。今日の昼ごはんはカレーでした。暑さ指数が高い日は外出を控えましょう。水分補給と休憩で熱中症を防げます。');
+  await page
+    .getByLabel('文章')
+    .fill(
+      '熱中症の対策には水分補給が大切です。特に高齢者は水分補給を意識しましょう。今日の昼ごはんはカレーでした。暑さ指数が高い日は外出を控えましょう。水分補給と休憩で熱中症を防げます。',
+    );
   await page.getByRole('button', { name: '要約する' }).click();
   await expect(page.locator('#app ol li')).toHaveCount(3);
   await expect(page.getByText(/通信なし/)).toBeVisible();
@@ -103,9 +129,14 @@ test('家族の予定: 作ってURLで共有 → 受け取って .ics', async ({
   await page.getByLabel('担当').fill('パパ');
   await page.getByRole('button', { name: '追加', exact: true }).click();
   await page.getByRole('button', { name: '📤 URLで送る' }).click();
-  const url = (await page.evaluate(() => navigator.clipboard.readText())).match(/http:\/\/\S+#s=\S+/)[0];
+  const url = (await page.evaluate(() => navigator.clipboard.readText())).match(
+    /http:\/\/\S+#s=\S+/,
+  )[0];
   await gotoFresh(page, url);
   await expect(page.getByText('参観日')).toBeVisible();
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '📅 カレンダーに追加（.ics）' }).click()]);
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '📅 カレンダーに追加（.ics）' }).click(),
+  ]);
   expect(dl.suggestedFilename()).toMatch(/^family-schedule-.*\.ics$/);
 });
